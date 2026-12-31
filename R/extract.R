@@ -2,8 +2,8 @@
 #'
 #' Sum the centroid intensities in each scan, over every m/z or inside one or
 #' more m/z windows. The file is read a page at a time and each page is dropped
-#' after its sums are taken, so memory use depends on `page_points` and not on
-#' the size of the file.
+#' after its sums are taken, so memory use depends mainly on `page_points`, however
+#' many points the file holds.
 #'
 #' Each page goes through [measure::measure_ms_trace()], so the values, status
 #' codes and errors are the ones you would get by loading the run and calling
@@ -63,7 +63,10 @@ measure_ms_extract <- function(
   trace <- function(rows, spectra, ranges) {
     page <- .as_acquisition(run, rows, spectra, ids = .placeholder_ids)
     lapply(ranges, function(range) {
-      measure::measure_ms_trace(page, "stream", polarity, ms_level, range)
+      .compact_indices(
+        measure::measure_ms_trace(page, "stream", polarity, ms_level, range),
+        run$scans
+      )
     })
   }
   # Core applies its selection rules to the scan table alone, so that a request
@@ -167,6 +170,15 @@ measure_ms_extract <- function(
     page[[i]] <- current
   }
   page
+}
+
+# R stores a fresh 1:n without its values. For a total ion trace that saves
+# four bytes for every point in the file.
+.compact_indices <- function(trace, scans) {
+  count <- scans$point_count[match(trace$scan_id, scans$scan_id)]
+  all_points <- which(trace$selected_points == count)
+  trace$.point_indices[all_points] <- lapply(count[all_points], seq_len)
+  trace
 }
 
 .combine_pages <- function(parts, run) {

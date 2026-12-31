@@ -43,10 +43,23 @@ measure::measure_ms_trace(ms1, "ms1", "positive", 1L, c(250.4, 250.6))
 Values the file does not declare stay `NA`. Fields that could not be carried
 over are listed in `measure::measure_parser(ms1)$omitted_fields`.
 
+## Trace ions in a run too large to load
+
+`measure_ms_extract()` reads one page of spectra at a time and keeps only the
+sums.
+
+```r
+measure_ms_extract(
+  run,
+  polarity = "positive",
+  ms_level = 1,
+  mz_ranges = list(tic = NULL, caffeine = c(195.08, 195.10))
+)
+```
+
 ## What comes next
 
-- Ion chromatograms from runs too large to load, chromatogram-only SRM and MRM
-  files, and NetCDF-4
+- Chromatogram-only SRM and MRM files, and NetCDF-4
   ([#335](https://github.com/JamesHWade/measure/issues/335))
 - Peak picking in profile scans, feature detection without a target list, and
   retention alignment

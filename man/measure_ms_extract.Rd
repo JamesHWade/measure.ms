@@ -44,8 +44,8 @@ assigns them.
 \description{
 Sum the centroid intensities in each scan, over every m/z or inside one or
 more m/z windows. The file is read a page at a time and each page is dropped
-after its sums are taken, so memory use depends on \code{page_points} and not on
-the size of the file.
+after its sums are taken, so memory use depends mainly on \code{page_points}, however
+many points the file holds.
 }
 \details{
 Each page goes through \code{\link[measure:measure_ms_trace]{measure::measure_ms_trace()}}, so the values, status
