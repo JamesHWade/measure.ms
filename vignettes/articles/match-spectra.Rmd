@@ -21,8 +21,8 @@ BiocManager::install(c("mzR", "msdata"))
 
 ## Load the fragment scans
 
-The file doesn't say whether its spectra are centroided. The points show that
-they are, so supply that when you open it.
+This file says that its spectra are centroided. If yours doesn't, supply
+`spectrum_type` to `measure_ms_open()`.
 
 ```{r load, message = FALSE}
 library(measure.ms)
@@ -33,7 +33,7 @@ path <- system.file(
   "threonine_i2_e35_pH_tree.mzXML",
   package = "msdata"
 )
-run <- measure_ms_open(path, spectrum_type = "centroid")
+run <- measure_ms_open(path)
 x <- measure_ms_collect(
   run,
   sample_id = "threonine",
