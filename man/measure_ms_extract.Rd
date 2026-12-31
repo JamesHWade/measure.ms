@@ -37,9 +37,11 @@ A tibble with one row per trace and scan. \code{trace} holds the name from
 \code{\link[measure:measure_ms_trace]{measure::measure_ms_trace()}}. Times are in seconds.
 
 The \code{processing} attribute holds one record per trace with the window, the
-units, and the file name and SHA-256. Its sample and stream identifiers
-are \code{NA}, because a run does not have any until \code{\link[=measure_ms_collect]{measure_ms_collect()}}
-assigns them.
+units, and the file name and SHA-256. \code{parser} in each record is a
+\code{\link[measure:measure_parser_declaration]{measure::measure_parser_declaration()}} with the software that read the file,
+any polarity or spectrum type you supplied, and what was left out. The stream
+and source identifiers are \code{NA}, because a run does not have any until
+\code{\link[=measure_ms_collect]{measure_ms_collect()}} assigns them.
 }
 \description{
 Sum the centroid intensities in each scan, over every m/z or inside one or

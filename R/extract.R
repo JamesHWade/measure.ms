@@ -33,9 +33,11 @@
 #'   [measure::measure_ms_trace()]. Times are in seconds.
 #'
 #'   The `processing` attribute holds one record per trace with the window, the
-#'   units, and the file name and SHA-256. Its sample and stream identifiers
-#'   are `NA`, because a run does not have any until [measure_ms_collect()]
-#'   assigns them.
+#'   units, and the file name and SHA-256. `parser` in each record is a
+#'   [measure::measure_parser_declaration()] with the software that read the file,
+#'   any polarity or spectrum type you supplied, and what was left out. The stream
+#'   and source identifiers are `NA`, because a run does not have any until
+#'   [measure_ms_collect()] assigns them.
 #' @examplesIf requireNamespace("mzR", quietly = TRUE)
 #' path <- system.file("extdata", "numpress.mzML", package = "measure.ms")
 #' run <- measure_ms_open(path)
@@ -61,11 +63,12 @@ measure_ms_extract <- function(
   .check_page_points(page_points)
 
   trace <- function(rows, spectra, ranges) {
+    scans <- run$scans[rows, ]
     page <- .as_acquisition(run, rows, spectra, ids = .placeholder_ids)
     lapply(ranges, function(range) {
       .compact_indices(
         measure::measure_ms_trace(page, "stream", polarity, ms_level, range),
-        run$scans
+        scans
       )
     })
   }
@@ -84,7 +87,7 @@ measure_ms_extract <- function(
       trace(rows, .read_spectra(file, run, rows), mz_ranges)
     })
   })
-  .combine_pages(parts, run)
+  .combine_pages(parts, run, rows)
 }
 
 .explain_refusal <- function(cnd, scans, call) {
@@ -181,17 +184,20 @@ measure_ms_extract <- function(
   trace
 }
 
-.combine_pages <- function(parts, run) {
+.combine_pages <- function(parts, run, rows) {
   names <- names(parts[[1L]])
   traces <- lapply(names, function(name) {
     rows <- do.call(rbind, lapply(parts, `[[`, name))
     tibble::add_column(rows, trace = name, .before = 1L)
   })
+  name <- basename(run$path)
+  parser <- .declare_parser(run, rows, name, parser = "measure_ms_extract")
   processing <- lapply(parts[[1L]], function(x) {
     record <- attr(x, "processing")
     unassigned <- c("stream_id", "injection_id", "channel_id", "source_id")
     record[unassigned] <- NA_character_
-    record$source_name <- basename(run$path)
+    record$source_name <- name
+    record$parser <- parser
     record
   })
   out <- do.call(rbind, traces)

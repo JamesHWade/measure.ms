@@ -270,7 +270,12 @@ measure_ms_collect <- function(
   )
 }
 
-.declare_parser <- function(run, rows, source_id) {
+.declare_parser <- function(
+  run,
+  rows,
+  source_id,
+  parser = "measure_ms_collect"
+) {
   declared <- run$declared
   chosen <- run$scans[rows, ]
   extra <- sum(pmax(declared$n_precursors[rows] - 1L, 0L))
@@ -335,12 +340,14 @@ measure_ms_collect <- function(
     ) {
       "Point positions beyond 2^31 - 1 left unknown"
     },
-    "Sample, injection, channel, stream and source IDs supplied by caller",
+    if (parser == "measure_ms_collect") {
+      "Sample, injection, channel, stream and source IDs supplied by caller"
+    },
     "Source rows count points from one across all spectra in file order",
     "Saturation unknown"
   )
   measure::measure_parser_declaration(
-    parser_name = "measure_ms_collect",
+    parser_name = parser,
     parser_version = as.character(utils::packageVersion("measure.ms")),
     source_format = run$format,
     profile = "measure-acquisition",

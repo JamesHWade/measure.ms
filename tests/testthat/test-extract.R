@@ -85,6 +85,30 @@ test_that("each trace records its window and source file", {
   expect_equal(processing$high$stream_id, NA_character_)
 })
 
+test_that("traces keep the assumptions made while reading", {
+  skip_without_mzr()
+  path <- system.file("extdata", "numpress.mzML", package = "measure.ms")
+  run <- measure_ms_open(
+    path,
+    polarity = "positive",
+    spectrum_type = "centroid"
+  )
+  x <- measure_ms_extract(run, "positive", 1, scans = c(1, 2, 6))
+  parser <- attr(x, "processing")$tic$parser
+
+  expect_s3_class(parser, "measure_parser_declaration")
+  expect_equal(parser$parser_name, "measure_ms_extract")
+  expect_equal(parser$source_digests$source_sha256, run$sha256)
+  collected <- measure::measure_parser(collect(run, scans = c(1, 2, 6)))
+  expect_setequal(
+    setdiff(collected$assumptions, parser$assumptions),
+    "Sample, injection, channel, stream and source IDs supplied by caller"
+  )
+  expect_match(parser$assumptions, "Numpress", all = FALSE)
+  expect_match(parser$assumptions, "Polarity supplied by caller", all = FALSE)
+  expect_match(parser$assumptions, "mzR", all = FALSE)
+})
+
 test_that("a page never holds more points than asked, unless one scan does", {
   expect_equal(.assign_pages(c(2, 0, 2, 5, 1, 1), 3), c(1, 1, 2, 3, 4, 4))
   expect_equal(.assign_pages(c(0, 0, 4), 3), c(1, 1, 1))
