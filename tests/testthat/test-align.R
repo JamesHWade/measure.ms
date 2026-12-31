@@ -267,6 +267,8 @@ test_that("alignment lets correspondence tell drifting isomers apart", {
   track <- function(times) {
     x <- aligned
     x$location <- times
+    # measure compares this column instead of `location` when it is present.
+    x$predicted_location <- NULL
     x$ms_spectrum <- lapply(x$mz, function(mz) {
       data.frame(mz = mz, intensity = 1)
     })
