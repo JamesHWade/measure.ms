@@ -25,8 +25,8 @@
   }
   time <- as.double(header$retentionTime)
   time[!declared$has_time] <- NA_real_
-  type <- ifelse(header$centroided, "centroid", "profile")
-  type[!declared$has_representation] <- NA_character_
+  type <- declared$spectrum_type %||%
+    ifelse(header$centroided, "centroid", "profile")
   tibble::tibble(
     scan_index = as.integer(header$seqNum),
     scan_id = as.character(header$spectrumId),

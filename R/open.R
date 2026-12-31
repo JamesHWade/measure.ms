@@ -22,6 +22,11 @@
 #' centroided is labeled as profile. This function checks the file for each
 #' declaration and returns `NA` when it is missing.
 #'
+#' An mzXML file can also say once that its data were centroided. Scans without a
+#' value of their own are then `"centroid"`. If the file says that its data were
+#' not centroided, they stay `NA`, because the instrument may have done it before
+#' the file was converted.
+#'
 #' mzR also uses 0 for a precursor m/z, charge or intensity that the file does
 #' not give. These are returned as `NA`, including the few files that write an
 #' intensity of 0 on purpose.

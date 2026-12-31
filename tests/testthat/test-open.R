@@ -42,6 +42,44 @@ test_that("an mzXML scan without a centroid flag has an unknown type", {
   expect_equal(scans$retention_time, c(30, 30.6, 31.2, 31.8, 32.4, 33, 36))
 })
 
+test_that("an mzXML file can say that all its scans are centroided", {
+  skip_without_mzr()
+  original <- system.file("extdata", "scans.mzXML", package = "measure.ms")
+  types <- function(tag, supplied = NULL) {
+    path <- rewrite_file(original, "<dataProcessing>", tag)
+    measure_ms_open(path, spectrum_type = supplied)$scans$spectrum_type
+  }
+  # The fifth scan says that it is a profile, and the sixth says nothing.
+  shipped <- c(rep("centroid", 4), "profile", NA, "centroid")
+  centroided <- replace(shipped, 6, "centroid")
+
+  expect_equal(types("<dataProcessing centroided=\"1\">"), centroided)
+  expect_equal(types("<dataProcessing centroided='true'>"), centroided)
+  expect_equal(
+    types("<dataProcessing centroided=\"1\">", "profile"),
+    centroided
+  )
+  expect_equal(types("<dataProcessing centroided=\"0\">"), shipped)
+  expect_equal(
+    types("<!-- <dataProcessing centroided=\"1\" --><dataProcessing>"),
+    shipped
+  )
+})
+
+test_that("a scan can write true or false for its centroid flag", {
+  expect_equal(
+    .mzxml_spectrum_type(
+      c(
+        "<scan num=\"1\" centroided=\"true\">",
+        "<scan num=\"2\" centroided=\"false\">",
+        "<scan num=\"3\">"
+      ),
+      character()
+    ),
+    c("centroid", "profile", NA)
+  )
+})
+
 test_that("a caller can supply what a scan leaves out, and it is recorded", {
   skip_without_mzr()
   path <- system.file("extdata", "numpress.mzML", package = "measure.ms")

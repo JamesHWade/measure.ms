@@ -125,9 +125,17 @@ def flatten(scan):
         yield from flatten(child)
 
 
+def yes(flag):
+    return str(flag).lower() in ("1", "true")
+
+
 def spectra_mzxml(path):
     scans, precursors = [], []
     index = 0
+    # A file can say once that all its scans are centroided.
+    with mzxml.MzXML(str(path), use_index=False) as reader:
+        steps = list(reader.iterfind("dataProcessing"))
+    default = "centroid" if any(yes(s.get("centroided")) for s in steps) else ""
     with mzxml.MzXML(str(path), use_index=False) as reader:
         for scan in reader:
             for s in flatten(scan):
@@ -138,7 +146,7 @@ def spectra_mzxml(path):
                 scans.append([
                     index, s["num"], s["msLevel"],
                     {"+": "positive", "-": "negative"}.get(s.get("polarity"), ""),
-                    "" if flag is None else "centroid" if int(flag) else "profile",
+                    default if flag is None else "centroid" if yes(flag) else "profile",
                     "" if time is None else seconds(time),
                     len(mz), digest(mz), digest(s.get("intensity array", [])),
                 ])

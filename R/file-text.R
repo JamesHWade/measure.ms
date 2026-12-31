@@ -2,9 +2,10 @@
 #
 # mzR reports a missing scan time as 0, a missing mzXML representation as
 # profile, only the first precursor of a spectrum with its first ion, and
-# chromatogram times without their unit. These helpers search the file for the declarations behind
-# those values so that the reader can tell an unknown value from a real one.
-# They look for fixed text in bounded blocks and never parse the document.
+# chromatogram times without their unit. These helpers search the file for the
+# declarations behind those values so that the reader can tell an unknown value
+# from a real one. They look for fixed text in bounded blocks and never parse the
+# document.
 
 # Find `patterns` in a file. Returns one data frame per pattern with the byte
 # position of each match, the byte that follows it and, for patterns listed in
@@ -191,7 +192,6 @@
     n_chromatograms = length(chromatograms),
     n_instruments = length(.is_start_tag(found[["<instrumentConfiguration"]])),
     has_time = .count_by_scan(time, scans) > 0L,
-    has_representation = rep(TRUE, length(scans)),
     has_collision_energy = .count_by_scan(energy, scans) > 0L,
     n_precursors = .count_by_scan(precursors, scans),
     n_selected_ions = .count_by_scan(selected_ions, scans),
@@ -231,8 +231,8 @@
 .read_mzxml_declarations <- function(path) {
   found <- .find_in_file(
     path,
-    c("<scan", "<precursorMz", "<msInstrument"),
-    elements = "<scan"
+    c("<scan", "<precursorMz", "<msInstrument", "<dataProcessing"),
+    elements = c("<scan", "<dataProcessing")
   )
   tags <- found[["<scan"]]
   tags <- tags[tags$following %in% c(9L, 10L, 13L, 32L, 62L), ]
@@ -241,7 +241,10 @@
     n_chromatograms = 0L,
     n_instruments = length(.is_start_tag(found[["<msInstrument"]])),
     has_time = !is.na(.xml_attribute(tags$element, "retentionTime")),
-    has_representation = !is.na(.xml_attribute(tags$element, "centroided")),
+    spectrum_type = .mzxml_spectrum_type(
+      tags$element,
+      found[["<dataProcessing"]]$element
+    ),
     has_collision_energy = !is.na(
       .xml_attribute(tags$element, "collisionEnergy")
     ),
@@ -254,4 +257,17 @@
     units = list(),
     numpress = FALSE
   )
+}
+
+# A scan can say whether it is centroided, and so can the file for all scans. mzR
+# misses the file's statement in some files and reads "true" as profile. A file
+# that says no describes its conversion. The instrument may have centroided the
+# data before that, so those scans stay unknown.
+.mzxml_spectrum_type <- function(scans, processing) {
+  yes <- c("1", "true")
+  scan <- .xml_attribute(scans, "centroided")
+  file <- .xml_attribute(processing, "centroided")
+  type <- ifelse(scan %in% yes, "centroid", "profile")
+  type[is.na(scan)] <- if (any(file %in% yes)) "centroid" else NA_character_
+  type
 }

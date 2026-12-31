@@ -44,6 +44,11 @@ start time gets 0 seconds, and an mzXML scan that does not say whether it is
 centroided is labeled as profile. This function checks the file for each
 declaration and returns \code{NA} when it is missing.
 
+An mzXML file can also say once that its data were centroided. Scans without a
+value of their own are then \code{"centroid"}. If the file says that its data were
+not centroided, they stay \code{NA}, because the instrument may have done it before
+the file was converted.
+
 mzR also uses 0 for a precursor m/z, charge or intensity that the file does
 not give. These are returned as \code{NA}, including the few files that write an
 intensity of 0 on purpose.
