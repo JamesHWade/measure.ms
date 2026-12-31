@@ -11,4 +11,7 @@
   transitions, into a measure record.
 * All of these except `measure_ms_chromatograms()` also read ANDI-MS files
   through ncdf4, in both the classic NetCDF-3 and the NetCDF-4 form.
+* The guide [Read runs that core measure
+  cannot](https://jameshwade.github.io/measure.ms/articles/read-runs.html) shows
+  each reader on measured files.
 * The package registers with measure as the mass spectrometry pack.

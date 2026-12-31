@@ -27,7 +27,12 @@ BiocManager::install(c("mzR", "msdata"))
 library(measure.ms)
 library(ggplot2)
 
-path <- system.file("CE-MS", "CEMS_10ppm.mzML", package = "msdata")
+path <- system.file(
+  "CE-MS",
+  "CEMS_10ppm.mzML",
+  package = "msdata",
+  mustWork = TRUE
+)
 run <- measure_ms_open(path)
 run
 ```
@@ -125,7 +130,8 @@ spectra. The next run holds 137 transitions and a total ion chromatogram.
 zipped <- system.file(
   "proteomics",
   "MRM-standmix-5.mzML.gz",
-  package = "msdata"
+  package = "msdata",
+  mustWork = TRUE
 )
 path <- tempfile(fileext = ".mzML")
 writeLines(readLines(zipped), path)
@@ -182,7 +188,12 @@ Some files don't say which polarity was used or whether spectra are centroided.
 Those values are `NA`, and `measure_ms_extract()` stops instead of guessing:
 
 ```{r unstated, error = TRUE}
-path <- system.file("lockmass", "LockMass_test.mzXML", package = "msdata")
+path <- system.file(
+  "lockmass",
+  "LockMass_test.mzXML",
+  package = "msdata",
+  mustWork = TRUE
+)
 run <- measure_ms_open(path)
 run
 measure_ms_extract(run, polarity = "positive", ms_level = 1)

@@ -18,8 +18,9 @@ owns the work that needs Bioconductor or other specialist software.
   candidate. Do not report it as a confirmed identity.
 - Compare numerical results with an independent calculation or reader. State the
   tolerance before comparing.
-- Bioconductor packages go in `Suggests`, with an error that says how to install
-  them when they are missing.
+- Bioconductor packages that the code uses go in `Suggests`, with an error that
+  says how to install them when they are missing. Packages that only the website
+  uses, such as data packages, go in `Config/Needs/website`.
 
 ## Commands
 
