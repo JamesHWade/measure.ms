@@ -1,0 +1,11 @@
+url: https://jameshwade.github.io/measure.ms/
+
+template:
+  bootstrap: 5
+  bslib:
+    primary: "#6C5B7B"
+  light-switch: true
+
+home:
+  title: measure.ms
+  description: Mass spectrometry extensions for the measure package
