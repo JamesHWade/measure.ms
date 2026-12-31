@@ -150,8 +150,8 @@ test_that("a file with chromatograms only opens with no scans", {
   run <- example_run("srm.mzML")
 
   expect_equal(nrow(run$scans), 0)
-  expect_equal(run$declared$n_chromatograms, 3)
-  expect_error(collect(run), "no spectra")
+  expect_equal(nrow(run$chromatograms), 3)
+  expect_error(collect(run), "measure_ms_chromatograms")
 })
 
 test_that("printing summarizes the run", {
@@ -184,7 +184,7 @@ test_that("open explains how to install a missing backend", {
 test_that("open stops when mzR finds a different number of spectra", {
   skip_without_mzr()
   local_mocked_bindings(.read_mzml_declarations = function(path) {
-    list(n_scans = 9L)
+    list(n_scans = 9L, n_chromatograms = 0L)
   })
 
   expect_error(example_run("numpress.mzML"), "contains 9 spectra.*found 8")

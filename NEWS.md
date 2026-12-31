@@ -7,4 +7,6 @@
   records what mzR leaves out.
 * `measure_ms_extract()` returns total and extracted ion traces from files that
   are too large to load, reading one page of spectra at a time.
+* `measure_ms_chromatograms()` loads stored chromatograms, such as SRM and MRM
+  transitions, into a measure record.
 * The package registers with measure as the mass spectrometry pack.

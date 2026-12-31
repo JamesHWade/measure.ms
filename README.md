@@ -5,6 +5,7 @@ spectrometry files and methods that need specialist software. measure already
 reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:
 
 - mzML with MS-Numpress compression
+- mzML with only chromatograms, as in SRM and MRM runs
 - mzXML
 
 ## Installation
@@ -57,9 +58,20 @@ measure_ms_extract(
 )
 ```
 
+## Load SRM and MRM transitions
+
+`run$chromatograms` lists each stored chromatogram with its precursor, product
+and collision energy. `measure_ms_chromatograms()` loads them as curves.
+
+```r
+run <- measure_ms_open("mrm.mzML")
+run$chromatograms
+measure_ms_chromatograms(run, "standard", "inj-1", "file-1")
+```
+
 ## What comes next
 
-- Chromatogram-only SRM and MRM files, and NetCDF-4
+- NetCDF-4
   ([#335](https://github.com/JamesHWade/measure/issues/335))
 - Peak picking in profile scans, feature detection without a target list, and
   retention alignment
