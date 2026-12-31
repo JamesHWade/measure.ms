@@ -1,0 +1,234 @@
+---
+title: "Read runs that core measure cannot"
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", dpi = 150)
+```
+
+Core measure reads ordinary mzML and classic ANDI-MS files. measure.ms reads
+mzXML, MS-Numpress compression, stored SRM and MRM chromatograms, NetCDF-4, and
+runs too large to load. The [last section](#what-each-format-keeps) lists what
+each format loses on the way in.
+
+The examples use measured runs from the Bioconductor package
+[msdata](https://bioconductor.org/packages/msdata). To follow along, install it
+with mzR:
+
+```r
+BiocManager::install(c("mzR", "msdata"))
+```
+
+## Open a run
+
+`measure_ms_open()` reads the list of scans and leaves the spectra on disk.
+
+```{r open, message = FALSE}
+library(measure.ms)
+library(ggplot2)
+
+path <- system.file(
+  "CE-MS",
+  "CEMS_10ppm.mzML",
+  package = "msdata",
+  mustWork = TRUE
+)
+run <- measure_ms_open(path)
+run
+```
+
+This is a capillary electrophoresis run of a standard mixture. The msdata
+documentation says it contains lysine at 10 ppm and paracetamol at 50 ppm. Each
+row of `run$scans` describes one spectrum:
+
+```{r scans}
+run$scans
+```
+
+## Trace ions without loading the run
+
+`measure_ms_extract()` adds up the intensity inside each m/z window, scan by
+scan. It reads one page of spectra at a time and keeps only the sums. Use `NULL`
+for the total ion trace. The two windows below surround the protonated masses of
+lysine and paracetamol.
+
+```{r extract}
+traces <- measure_ms_extract(
+  run,
+  polarity = "positive",
+  ms_level = 1,
+  mz_ranges = list(
+    "All ions" = NULL,
+    "m/z 147.113" = c(147.103, 147.123),
+    "m/z 152.071" = c(152.061, 152.081)
+  )
+)
+traces[c("trace", "scan_id", "retention_time", "value", "status")]
+```
+
+```{r plot-traces, fig.width = 7, fig.height = 4.8, fig.alt = "Three stacked traces of measured intensity against time from 6.7 to 15 minutes. The total ion trace has one narrow peak near 7 minutes and a broader one near 14 minutes, on a raised baseline. The m/z 147.113 trace shows only the first peak. The m/z 152.071 trace shows the second, and a much smaller one near 9.3 minutes."}
+traces$trace <- factor(traces$trace, levels = unique(traces$trace))
+
+ggplot(traces, aes(retention_time / 60, value)) +
+  geom_line(linewidth = 0.4, color = "#6C5B7B") +
+  facet_wrap(vars(trace), ncol = 1, scales = "free_y") +
+  labs(x = "Migration time (min)", y = "Summed intensity (counts)") +
+  theme_minimal()
+```
+
+The total ion trace shows both compounds on a raised baseline. Each window keeps
+one of them and drops the baseline. The m/z 152.071 window also has a small peak
+near 9.3 minutes, so something else in the run has nearly the same mass. A peak
+in a window doesn't identify a compound by itself.
+
+The values equal those from `measure::measure_ms_trace()` on a fully loaded run,
+because each page goes through that function.
+
+## Load the scans you need
+
+Use the scan table to choose spectra, then load them into the record that the
+rest of measure works with. These are the scans within five seconds of the
+m/z 152.071 peak:
+
+```{r collect}
+ion <- traces[traces$trace == "m/z 152.071", ]
+apex <- ion$retention_time[which.max(ion$value)]
+near_apex <- abs(run$scans$retention_time - apex) < 5
+
+peak <- measure_ms_collect(
+  run,
+  sample_id = "standards",
+  injection_id = "inj-1",
+  channel_id = "qtof",
+  stream_id = "ms1",
+  source_id = "file-1",
+  scans = run$scans$scan_index[near_apex]
+)
+peak$scans[c("scan_id", "retention_time", "spectrum_type", ".measures")]
+```
+
+```{r plot-spectrum, fig.width = 7, fig.height = 3, fig.alt = "The measured spectrum at the top of the second peak, drawn as vertical lines from m/z 147 to 153. The line at m/z 152.071 is the tallest. A smaller one stands at m/z 147.168."}
+top <- which.min(abs(peak$scans$retention_time - apex))
+spectrum <- peak$scans$.measures[[top]]
+
+ggplot(spectrum, aes(location, value)) +
+  geom_segment(aes(xend = location, yend = 0), color = "#6C5B7B") +
+  labs(x = "m/z", y = "Intensity (counts)") +
+  theme_minimal()
+```
+
+The file covers only m/z 147 to 153. The tallest line is the ion in the second
+window. The line at m/z 147.168 appears in every scan and makes up most of the
+raised baseline in the total ion trace.
+
+## Load SRM and MRM transitions
+
+Triple quadrupole runs often store one chromatogram for each transition and no
+spectra. The next run holds 137 transitions and a total ion chromatogram.
+
+```{r open-mrm}
+zipped <- system.file(
+  "proteomics",
+  "MRM-standmix-5.mzML.gz",
+  package = "msdata",
+  mustWork = TRUE
+)
+path <- tempfile(fileext = ".mzML")
+writeLines(readLines(zipped), path)
+
+mrm <- measure_ms_open(path)
+mrm$chromatograms[
+  c("precursor_mz", "product_mz", "collision_energy", "time_unit", "point_count")
+]
+```
+
+Choose rows from that table and load them as curves. Two transitions from the
+same precursor should rise and fall together:
+
+```{r load-mrm}
+chosen <- which(mrm$chromatograms$precursor_mz %in% c(133, 267.1))
+record <- measure_ms_chromatograms(
+  mrm,
+  sample_id = "standards",
+  injection_id = "inj-1",
+  source_id = "file-1",
+  chromatograms = chosen
+)
+record$curves[c("curve_id", "axis_unit", "value_unit", ".measures")]
+```
+
+```{r plot-mrm, fig.width = 7, fig.height = 4.5, fig.alt = "Two panels of measured MRM chromatograms. In each panel, two transitions from one precursor peak at the same time with different heights: near 13.3 minutes for precursor m/z 133 and near 7.1 minutes for precursor m/z 267.1."}
+curves <- do.call(rbind, lapply(seq_along(chosen), function(i) {
+  data.frame(
+    precursor = paste("Precursor m/z", mrm$chromatograms$precursor_mz[chosen[i]]),
+    product = mrm$chromatograms$product_mz[chosen[i]],
+    record$curves$.measures[[i]]
+  )
+}))
+
+ggplot(curves, aes(location, value, color = factor(product))) +
+  geom_line(linewidth = 0.5) +
+  facet_wrap(vars(precursor), ncol = 1, scales = "free") +
+  scale_color_viridis_d(end = 0.8) +
+  labs(
+    x = "Retention time (min)",
+    y = "Intensity (counts)",
+    color = "Product m/z"
+  ) +
+  theme_minimal()
+```
+
+Times stay in the unit the file states, which is minutes here. A chromatogram
+that doesn't state its unit is an error, because the numbers alone can't tell
+you whether they are minutes or seconds.
+
+## When a file leaves something out
+
+Some files don't say which polarity was used or whether spectra are centroided.
+Those values are `NA`, and `measure_ms_extract()` stops instead of guessing:
+
+```{r unstated, error = TRUE}
+path <- system.file(
+  "lockmass",
+  "LockMass_test.mzXML",
+  package = "msdata",
+  mustWork = TRUE
+)
+run <- measure_ms_open(path)
+run
+measure_ms_extract(run, polarity = "positive", ms_level = 1)
+```
+
+If you know the answer from the method, supply it when you open the file. Scans
+that state their own value keep it, and `measure_ms_collect()` records which
+values came from you.
+
+```{r supplied}
+run <- measure_ms_open(path, polarity = "positive", spectrum_type = "centroid")
+measure_ms_extract(run, polarity = "positive", ms_level = 1)
+```
+
+## What each format keeps
+
+| | mzML | mzXML | ANDI-MS |
+|---|---|---|---|
+| m/z and intensity | Yes, approximate with MS-Numpress | Yes | Yes |
+| Scan time | Yes, in seconds | Yes, in seconds | Yes, in seconds |
+| Polarity, MS level, centroid or profile | For each scan, if stated | For each scan, if stated | One value for the run, if stated |
+| First precursor m/z, charge and intensity | If stated | If stated | Not in the format |
+| Isolation window | If stated | No | Not in the format |
+| Collision energy | With its unit | Unit recorded as unspecified | Not in the format |
+| Second and later precursors | Counted, not loaded | Counted, not loaded | Not in the format |
+| Activation method | No | No | Not in the format |
+| Stored chromatograms | With `measure_ms_chromatograms()` | Not in the format | No |
+| Scan settings, such as filter strings and ion mobility | No | No | No |
+| Saturation | Unknown | Unknown | Unknown |
+
+The record says what was left out of your own file:
+
+```{r omitted}
+measure::measure_parser(peak)$omitted_fields
+```
+
+Keep the original file. The record stores its name and SHA-256, so you can find
+the right one later.

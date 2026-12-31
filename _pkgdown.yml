@@ -10,6 +10,12 @@ home:
   title: measure.ms
   description: Mass spectrometry extensions for the measure package
 
+articles:
+- title: Guides
+  navbar: ~
+  contents:
+  - articles/read-runs
+
 reference:
 - title: Read runs
   desc: Open mass spectrometry files and load the scans you need

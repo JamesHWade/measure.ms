@@ -21,6 +21,9 @@ install.packages("ncdf4") # ANDI-MS
 
 ## Read a run
 
+The [guide to reading runs](https://jameshwade.github.io/measure.ms/articles/read-runs.html)
+works through measured data and lists what each file format keeps.
+
 `measure_ms_open()` lists the scans and leaves the spectra on disk.
 `measure_ms_collect()` loads the scans you choose into the record that measure
 uses, so functions such as `measure::measure_ms_trace()` work on it directly.
