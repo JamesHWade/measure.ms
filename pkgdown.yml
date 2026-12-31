@@ -1,8 +1,12 @@
 pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
-articles: {}
-last_built: 2026-12-31T18:22Z
+articles:
+  articles/find-features: find-features.html
+  articles/find-ions: find-ions.html
+  articles/match-spectra: match-spectra.html
+  articles/read-runs: read-runs.html
+last_built: 2026-12-31T23:20Z
 urls:
   reference: https://jameshwade.github.io/measure.ms/reference
   article: https://jameshwade.github.io/measure.ms/articles

@@ -21,8 +21,10 @@ software.
   for a candidate. Do not report it as a confirmed identity.
 - Compare numerical results with an independent calculation or reader.
   State the tolerance before comparing.
-- Bioconductor packages go in `Suggests`, with an error that says how to
-  install them when they are missing.
+- Bioconductor packages that the code uses go in `Suggests`, with an
+  error that says how to install them when they are missing. Packages
+  that only the website uses, such as data packages, go in
+  `Config/Needs/website`.
 
 ## Commands
 
@@ -45,8 +47,9 @@ jarl check .
 - Write tests with testthat edition 3, and add a `NEWS.md` bullet for
   each change users will notice.
 - List new exports in `_pkgdown.yml` once it has a reference section.
-- Examples should plot the signal behind a result, label units and set
-  `fig.alt`.
+- Examples should plot the signal behind a result and label units. Set
+  `fig.alt` in articles. Help pages have no place for it, so say in a
+  comment or title what the plot shows.
 - Open pull requests ready for review. The maintainer merges them.
 - Track work for this package in its
   [issues](https://github.com/JamesHWade/measure.ms/issues). Work that

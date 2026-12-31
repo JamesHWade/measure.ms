@@ -31,6 +31,15 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
+<li class="nav-item dropdown">
+  <button class="nav-link dropdown-toggle" type="button" id="dropdown-articles" data-bs-toggle="dropdown" aria-expanded="false" aria-haspopup="true">Articles</button>
+  <ul class="dropdown-menu" aria-labelledby="dropdown-articles">
+<li><a class="dropdown-item" href="articles/read-runs.html">Read runs that core measure cannot</a></li>
+    <li><a class="dropdown-item" href="articles/find-ions.html">Look for a compound by its formula</a></li>
+    <li><a class="dropdown-item" href="articles/match-spectra.html">Compare fragment spectra with a library</a></li>
+    <li><a class="dropdown-item" href="articles/find-features.html">Find ions without a target list</a></li>
+  </ul>
+</li>
 <li class="nav-item"><a class="nav-link" href="news/index.html">Changelog</a></li>
       </ul>
 <ul class="navbar-nav">
@@ -56,20 +65,108 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="measurems">measure.ms<a class="anchor" aria-label="anchor" href="#measurems"></a>
 </h1></div>
-<p>measure.ms extends <a href="https://github.com/JamesHWade/measure" class="external-link">measure</a> to mass spectrometry work that needs specialist software. It is new, and so far it only registers itself with measure. No readers or analysis functions have been added yet.</p>
-<p>Planned work, in order:</p>
-<ol style="list-style-type: decimal">
-<li>Read compressed mzML, mzXML and very large runs through the Bioconductor packages Spectra and mzR (<a href="https://github.com/JamesHWade/measure/issues/335" class="external-link">measure #335</a>).</li>
-<li>Pick peaks in profile scans, find features without a target list, and align retention times across runs (<a href="https://github.com/JamesHWade/measure/issues/336" class="external-link">measure #336</a>).</li>
-<li>Calculate ion masses from formulas and compare fragment spectra with a library (<a href="https://github.com/JamesHWade/measure/issues/337" class="external-link">measure #337</a>).</li>
-</ol>
-<p>measure already reads ordinary mzML and ANDI-MS files and extracts ion chromatograms. The <a href="https://github.com/JamesHWade/measure/blob/main/inst/specs/ms-backend-boundary-v1.md" class="external-link">package boundary</a> records which package owns each task.</p>
+<p>measure.ms extends <a href="https://github.com/JamesHWade/measure" class="external-link">measure</a> to mass spectrometry files and methods that need specialist software. measure already reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:</p>
+<ul>
+<li>mzML with MS-Numpress compression</li>
+<li>mzML with only chromatograms, as in SRM and MRM runs</li>
+<li>mzXML</li>
+<li>ANDI-MS in NetCDF-4 form</li>
+<li>any of these when the run is too large to load</li>
+</ul>
+<p>It also calculates the ions to look for from a formula, finds ions without a list, corrects drift in retention time, and compares fragment spectra with a library.</p>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="co"># install.packages("pak")</span></span>
-<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"JamesHWade/measure.ms"</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="co"># install.packages(c("pak", "BiocManager"))</span></span>
+<span><span class="fu">pak</span><span class="fu">::</span><span class="fu"><a href="https://pak.r-lib.org/reference/pak.html" class="external-link">pak</a></span><span class="op">(</span><span class="st">"JamesHWade/measure.ms"</span><span class="op">)</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="st">"mzR"</span><span class="op">)</span> <span class="co"># mzML and mzXML</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"ncdf4"</span><span class="op">)</span> <span class="co"># ANDI-MS</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="st">"enviPat"</span><span class="op">)</span> <span class="co"># isotope masses</span></span>
+<span><span class="fu">BiocManager</span><span class="fu">::</span><span class="fu"><a href="https://bioconductor.github.io/BiocManager/reference/install.html" class="external-link">install</a></span><span class="op">(</span><span class="st">"xcms"</span><span class="op">)</span> <span class="co"># peak finding</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="read-a-run">Read a run<a class="anchor" aria-label="anchor" href="#read-a-run"></a>
+</h2>
+<p>The <a href="https://jameshwade.github.io/measure.ms/articles/read-runs.html">guide to reading runs</a> works through measured data and lists what each file format keeps.</p>
+<p><code><a href="reference/measure_ms_open.html">measure_ms_open()</a></code> lists the scans and leaves the spectra on disk. <code><a href="reference/measure_ms_collect.html">measure_ms_collect()</a></code> loads the scans you choose into the record that measure uses, so functions such as <code><a href="https://jameshwade.github.io/measure/reference/measure_ms_trace.html" class="external-link">measure::measure_ms_trace()</a></code> work on it directly.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jameshwade.github.io/measure.ms/">measure.ms</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_open.html">measure_ms_open</a></span><span class="op">(</span><span class="st">"run.mzXML"</span><span class="op">)</span></span>
+<span><span class="va">run</span><span class="op">$</span><span class="va">scans</span></span>
+<span></span>
+<span><span class="va">survey</span> <span class="op">&lt;-</span> <span class="va">run</span><span class="op">$</span><span class="va">scans</span><span class="op">$</span><span class="va">scan_index</span><span class="op">[</span><span class="va">run</span><span class="op">$</span><span class="va">scans</span><span class="op">$</span><span class="va">ms_level</span> <span class="op"><a href="https://rdrr.io/r/base/match.html" class="external-link">%in%</a></span> <span class="fl">1</span><span class="op">]</span></span>
+<span><span class="va">ms1</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_collect.html">measure_ms_collect</a></span><span class="op">(</span></span>
+<span>  <span class="va">run</span>,</span>
+<span>  sample_id <span class="op">=</span> <span class="st">"mix"</span>,</span>
+<span>  injection_id <span class="op">=</span> <span class="st">"inj-1"</span>,</span>
+<span>  channel_id <span class="op">=</span> <span class="st">"ms"</span>,</span>
+<span>  stream_id <span class="op">=</span> <span class="st">"ms1"</span>,</span>
+<span>  source_id <span class="op">=</span> <span class="st">"file-1"</span>,</span>
+<span>  scans <span class="op">=</span> <span class="va">survey</span></span>
+<span><span class="op">)</span></span>
+<span><span class="fu">measure</span><span class="fu">::</span><span class="fu"><a href="https://jameshwade.github.io/measure/reference/measure_ms_trace.html" class="external-link">measure_ms_trace</a></span><span class="op">(</span><span class="va">ms1</span>, <span class="st">"ms1"</span>, <span class="st">"positive"</span>, <span class="fl">1L</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">250.4</span>, <span class="fl">250.6</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>Values the file does not declare stay <code>NA</code>. Fields that could not be carried over are listed in <code>measure::measure_parser(ms1)$omitted_fields</code>.</p>
+</div>
+<div class="section level2">
+<h2 id="trace-ions-in-a-run-too-large-to-load">Trace ions in a run too large to load<a class="anchor" aria-label="anchor" href="#trace-ions-in-a-run-too-large-to-load"></a>
+</h2>
+<p><code><a href="reference/measure_ms_extract.html">measure_ms_extract()</a></code> reads one page of spectra at a time and keeps only the sums.</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="reference/measure_ms_extract.html">measure_ms_extract</a></span><span class="op">(</span></span>
+<span>  <span class="va">run</span>,</span>
+<span>  polarity <span class="op">=</span> <span class="st">"positive"</span>,</span>
+<span>  ms_level <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  mz_ranges <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span>tic <span class="op">=</span> <span class="cn">NULL</span>, caffeine <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">195.08</span>, <span class="fl">195.10</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="load-srm-and-mrm-transitions">Load SRM and MRM transitions<a class="anchor" aria-label="anchor" href="#load-srm-and-mrm-transitions"></a>
+</h2>
+<p><code>run$chromatograms</code> lists each stored chromatogram with its precursor, product and collision energy. <code><a href="reference/measure_ms_chromatograms.html">measure_ms_chromatograms()</a></code> loads them as curves.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">run</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_open.html">measure_ms_open</a></span><span class="op">(</span><span class="st">"mrm.mzML"</span><span class="op">)</span></span>
+<span><span class="va">run</span><span class="op">$</span><span class="va">chromatograms</span></span>
+<span><span class="fu"><a href="reference/measure_ms_chromatograms.html">measure_ms_chromatograms</a></span><span class="op">(</span><span class="va">run</span>, <span class="st">"standard"</span>, <span class="st">"inj-1"</span>, <span class="st">"file-1"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="turn-profile-spectra-into-centroids">Turn profile spectra into centroids<a class="anchor" aria-label="anchor" href="#turn-profile-spectra-into-centroids"></a>
+</h2>
+<p>Tracing and matching need centroids. <code><a href="reference/measure_ms_centroid.html">measure_ms_centroid()</a></code> calculates them from profile spectra. It returns a new record, so you keep the original points.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">centroids</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_centroid.html">measure_ms_centroid</a></span><span class="op">(</span><span class="va">profile_record</span>, min_intensity <span class="op">=</span> <span class="fl">100</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="look-for-a-compound-by-its-formula">Look for a compound by its formula<a class="anchor" aria-label="anchor" href="#look-for-a-compound-by-its-formula"></a>
+</h2>
+<p><code><a href="reference/measure_ms_ions.html">measure_ms_ions()</a></code> calculates the m/z of each adduct, with its isotope pattern if you ask for one. The result works as the targets of <code><a href="https://jameshwade.github.io/measure/reference/measure_ms_targets.html" class="external-link">measure::measure_ms_targets()</a></code>. The <a href="https://jameshwade.github.io/measure.ms/articles/find-ions.html">guide</a> checks a calculated pattern against a measured one.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">compounds</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>candidate_id <span class="op">=</span> <span class="st">"caffeine"</span>, formula <span class="op">=</span> <span class="st">"C8H10N4O2"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/measure_ms_ions.html">measure_ms_ions</a></span><span class="op">(</span><span class="va">compounds</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"[M+H]+"</span>, <span class="st">"[M+Na]+"</span><span class="op">)</span>, isotopes <span class="op">=</span> <span class="st">"combined"</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="compare-fragment-spectra-with-a-library">Compare fragment spectra with a library<a class="anchor" aria-label="anchor" href="#compare-fragment-spectra-with-a-library"></a>
+</h2>
+<p><code><a href="reference/measure_ms_match.html">measure_ms_match()</a></code> scores each fragment scan against reference spectra and returns every candidate with the peaks behind its score. The <a href="https://jameshwade.github.io/measure.ms/articles/match-spectra.html">guide</a> compares a measured spectrum with two isomers.</p>
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_match.html">measure_ms_match</a></span><span class="op">(</span><span class="va">ms2</span>, <span class="va">library</span>, <span class="st">"cosine"</span>, tolerance <span class="op">=</span> <span class="fl">0.01</span><span class="op">)</span></span>
+<span><span class="va">result</span><span class="op">$</span><span class="va">candidates</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="find-ions-without-a-target-list">Find ions without a target list<a class="anchor" aria-label="anchor" href="#find-ions-without-a-target-list"></a>
+</h2>
+<p><code><a href="reference/measure_ms_features.html">measure_ms_features()</a></code> finds every ion that rises and falls over a run, and <code><a href="reference/measure_ms_align.html">measure_ms_align()</a></code> puts several runs on one time axis. The <a href="https://jameshwade.github.io/measure.ms/articles/find-features.html">guide</a> follows the ions of a serum sample across two injections.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">first</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_features.html">measure_ms_features</a></span><span class="op">(</span><span class="va">run_1</span>, peak_width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">10</span><span class="op">)</span>, min_height <span class="op">=</span> <span class="fl">2000</span><span class="op">)</span></span>
+<span><span class="va">later</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/measure_ms_features.html">measure_ms_features</a></span><span class="op">(</span><span class="va">run_2</span>, peak_width <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">2</span>, <span class="fl">10</span><span class="op">)</span>, min_height <span class="op">=</span> <span class="fl">2000</span><span class="op">)</span></span>
+<span><span class="va">features</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span><span class="va">first</span><span class="op">$</span><span class="va">features</span>, <span class="va">later</span><span class="op">$</span><span class="va">features</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/measure_ms_align.html">measure_ms_align</a></span><span class="op">(</span><span class="va">features</span>, tolerance <span class="op">=</span> <span class="fl">0.01</span>, max_shift <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span></code></pre></div>
+</div>
+<div class="section level2">
+<h2 id="which-package-does-what">Which package does what<a class="anchor" aria-label="anchor" href="#which-package-does-what"></a>
+</h2>
+<p>The <a href="https://github.com/JamesHWade/measure/blob/main/inst/specs/ms-backend-boundary-v1.md" class="external-link">package boundary</a> records which package owns each task.</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">
