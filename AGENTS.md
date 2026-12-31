@@ -40,8 +40,9 @@ jarl check .
 - Write tests with testthat edition 3, and add a `NEWS.md` bullet for each change
   users will notice.
 - List new exports in `_pkgdown.yml` once it has a reference section.
-- Examples should plot the signal behind a result, label units and set
-  `fig.alt`.
+- Examples should plot the signal behind a result and label units. Set `fig.alt`
+  in articles. Help pages have no place for it, so say in a comment or title what
+  the plot shows.
 - Open pull requests ready for review. The maintainer merges them.
 - Track work for this package in its
   [issues](https://github.com/JamesHWade/measure.ms/issues). Work that spans

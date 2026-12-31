@@ -66,7 +66,22 @@ ms1 <- measure_ms_collect(
   source_id = "file-1",
   scans = survey
 )
-measure::measure_ms_trace(ms1, "ms1", "positive", 1L, c(250.4, 250.6))
 measure::measure_parser(ms1)$omitted_fields
+
+trace <- measure::measure_ms_trace(
+  ms1,
+  "ms1",
+  "positive",
+  1L,
+  c(250.4, 250.6)
+)
+plot(
+  trace$retention_time,
+  trace$value,
+  type = "b",
+  xlab = "Retention time (s)",
+  ylab = "Intensity (counts)",
+  main = "Intensity from m/z 250.4 to 250.6 in the synthetic run"
+)
 \dontshow{\}) # examplesIf}
 }

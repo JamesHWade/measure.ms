@@ -81,11 +81,11 @@ test_that("precursors keep the ion, window and energy of the first precursor", {
 
   expect_equal(precursors$scan_id, c("scan=3", "scan=8"))
   expect_equal(precursors$precursor_scan_id, c("scan=1", "scan=1"))
-  expect_equal(precursors$selected_ion_mz, c(250.5, 250.5))
+  expect_equal(precursors$selected_ion_mz, c(250.5, 250.5), tolerance = 0)
   expect_equal(precursors$selected_ion_charge, c(1, 1))
-  expect_equal(precursors$isolation_lower_offset, c(0.5, 0.5))
-  expect_equal(precursors$isolation_upper_offset, c(0.7, 0.7))
-  expect_equal(precursors$collision_energy, c(25, 25))
+  expect_equal(precursors$isolation_lower_offset, c(0.5, 0.5), tolerance = 0)
+  expect_equal(precursors$isolation_upper_offset, c(0.7, 0.7), tolerance = 0)
+  expect_equal(precursors$collision_energy, c(25, 25), tolerance = 0)
   expect_equal(precursors$collision_energy_unit, c("eV", "eV"))
 })
 
