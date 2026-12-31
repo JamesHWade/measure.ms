@@ -280,13 +280,19 @@ measure_ms_match <- function(
   least = 0,
   most = Inf,
   null = FALSE,
+  positive = FALSE,
   call = rlang::caller_env()
 ) {
   if (null && is.null(x)) {
     return(invisible())
   }
-  if (!is.numeric(x) || length(x) != 1L || !isTRUE(x >= least && x <= most)) {
-    range <- if (is.finite(most)) {
+  valid <- is.numeric(x) &&
+    length(x) == 1L &&
+    isTRUE(x >= least && x <= most && (!positive || x > 0))
+  if (!valid) {
+    range <- if (positive) {
+      "above 0"
+    } else if (is.finite(most)) {
       paste("from", least, "to", most)
     } else {
       paste("that is at least", least)

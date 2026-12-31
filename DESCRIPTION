@@ -29,6 +29,7 @@ Suggests:
     ncdf4,
     testthat (>= 3.0.0),
     withr,
+    xcms,
     xml2
 Remotes:
     JamesHWade/measure
