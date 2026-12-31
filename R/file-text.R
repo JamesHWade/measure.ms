@@ -13,7 +13,7 @@
   path,
   patterns,
   elements = character(),
-  block_size = 8 * 1024^2
+  block_size = 1024^2
 ) {
   con <- file(path, open = "rb")
   on.exit(close(con))
@@ -25,11 +25,7 @@
     at_end <- length(new) < block_size
     block <- c(carry, new)
     # Stop each block after a complete element so that no match is split.
-    last <- if (at_end) {
-      length(block)
-    } else {
-      max(0L, grepRaw(">", block, fixed = TRUE, all = TRUE))
-    }
+    last <- if (at_end) length(block) else .last_close(block)
     if (last > 0L) {
       carry <- block[-seq_len(last)]
       length(block) <- last
@@ -47,6 +43,17 @@
     }
   }
   lapply(found, function(x) do.call(rbind, x))
+}
+
+# Position of the last ">", or 0. Look near the end first, since a whole block
+# is rarely one element.
+.last_close <- function(block) {
+  tail_start <- max(1L, length(block) - 65535L)
+  near_end <- which(block[tail_start:length(block)] == charToRaw(">"))
+  if (length(near_end) > 0L) {
+    return(tail_start - 1L + max(near_end))
+  }
+  max(0L, grepRaw(">", block, fixed = TRUE, all = TRUE))
 }
 
 .find_in_block <- function(block, pattern, with_element) {
@@ -107,7 +114,8 @@
     intensity = "MS:1000515",
     collision_energy = "MS:1000045"
   )
-  numpress <- sprintf("MS:%d", c(1002312:1002314, 1002746:1002748))
+  # Prefixes of MS:1002312 to MS:1002314 and MS:1002746 to MS:1002748.
+  numpress <- c("MS:100231", "MS:100274")
   found <- .find_in_file(
     path,
     c(
@@ -119,7 +127,7 @@
       units,
       numpress
     ),
-    elements = units
+    elements = c(units, numpress)
   )
   scans <- .is_start_tag(found[["<spectrum"]])
   chromatograms <- .is_start_tag(found[["<chromatogram"]])
@@ -152,7 +160,13 @@
       scans
     ),
     units = declared_units,
-    numpress = any(vapply(found[numpress], nrow, integer(1)) > 0L)
+    numpress = any(
+      .xml_attribute(
+        unlist(lapply(found[numpress], `[[`, "element")),
+        "accession"
+      ) %in%
+        sprintf("MS:%d", c(1002312:1002314, 1002746:1002748))
+    )
   )
 }
 
