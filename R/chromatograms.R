@@ -40,6 +40,16 @@
 #'   chromatograms = transitions
 #' )
 #' record$curves
+#'
+#' curves <- record$curves$.measures
+#' plot(
+#'   curves[[1]],
+#'   type = "b",
+#'   xlab = paste0("Retention time (", record$curves$axis_unit[[1]], ")"),
+#'   ylab = "Intensity (counts)",
+#'   main = "Synthetic caffeine transitions: m/z 138.1 (black), 110.1 (red)"
+#' )
+#' lines(curves[[2]], type = "b", col = "red")
 #' @export
 measure_ms_chromatograms <- function(
   run,

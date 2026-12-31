@@ -33,8 +33,8 @@ test_that("the chromatogram table describes each transition", {
     )
   )
   expect_equal(x$polarity, c(NA, "positive", "positive"))
-  expect_equal(x$precursor_mz, c(NA, 195.1, 195.1))
-  expect_equal(x$product_mz, c(NA, 138.1, 110.1))
+  expect_equal(x$precursor_mz, c(NA, 195.1, 195.1), tolerance = 0)
+  expect_equal(x$product_mz, c(NA, 138.1, 110.1), tolerance = 0)
   expect_equal(x$collision_energy, c(NA, 20, 25))
   expect_equal(x$collision_energy_unit, c(NA, "eV", "eV"))
   expect_equal(x$time_unit, rep("min", 3))
@@ -160,7 +160,11 @@ test_that("parameter groups can declare the type, units and energy", {
   grouped <- measure_ms_open(path)
   plain <- measure_ms_open(original)
   expect_equal(grouped$chromatograms$time_unit, c("s", "min", "min"))
-  expect_equal(plain$chromatograms$collision_energy, c(NA, 20, 25))
+  expect_equal(
+    plain$chromatograms$collision_energy,
+    c(NA, 20, 25),
+    tolerance = 0
+  )
   same <- setdiff(names(plain$chromatograms), "time_unit")
   expect_equal(grouped$chromatograms[same], plain$chromatograms[same])
   x <- load_chromatograms(grouped)
