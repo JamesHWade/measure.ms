@@ -378,4 +378,5 @@ to set the rules stayed between 2.3 and 2.5 s.
 |---|---|
 | `obiwarp` | Not used. xcms offers it only for its own run classes, and it was less accurate on 12 of the 16 runs above. |
 | Peak groups | Not used. The method needs features that are already grouped across runs. In measure, `measure_correspondence()` does the grouping, after alignment. |
+| Peak-density grouping | Not used. It groups features by m/z and by where their times pile up. `measure_correspondence()` also keeps the evidence for each match and the candidates it rejected. |
 | A curve through paired features | Used. It needs only the feature table, so it also works for features from other software, and it runs without xcms. |

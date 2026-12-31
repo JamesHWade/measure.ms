@@ -69,6 +69,26 @@ test_that("the reference run keeps its times and defaults to the largest run", {
   expect_identical(result$runs$largest_shift[result$runs$reference], 0)
 })
 
+test_that("run identifiers can be numbers or factors", {
+  withr::local_seed(14)
+  x <- drifting(many(), list("20" = none, "3" = bend, "1" = bend))
+  align <- function(x, reference) {
+    measure_ms_align(x, reference, tolerance = 0.01, max_shift = 20)
+  }
+  named <- align(x, "20")
+  for (convert in list(as.numeric, factor)) {
+    y <- transform(x, run_id = convert(run_id))
+    result <- align(y, y$run_id[[1]])
+    expect_equal(result$runs, named$runs)
+    expect_equal(
+      result$features$predicted_location,
+      named$features$predicted_location
+    )
+    expect_identical(result$features$run_id, y$run_id)
+    expect_equal(align(y, NULL)$runs, named$runs)
+  }
+})
+
 test_that("pairs that disagree with the others are left out", {
   withr::local_seed(3)
   x <- drifting(many(), list(a = none, b = bend))

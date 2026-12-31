@@ -119,21 +119,24 @@ measure_ms_align <- function(
   .check_number(span, "span", most = 1, positive = TRUE)
   .check_number(min_pairs, "min_pairs", least = 4)
   .check_features(features)
-  run_ids <- unique(features$run_id)
-  counts <- table(factor(features$run_id, run_ids))
+  # The results are stored by run, so numbers and factors must become names.
+  run_of <- as.character(features$run_id)
+  run_ids <- unique(run_of)
   if (is.null(reference)) {
-    reference <- run_ids[[which.max(counts)]]
-  } else if (!rlang::is_string(reference) || !reference %in% run_ids) {
+    reference <- run_ids[[which.max(table(factor(run_of, run_ids)))]]
+  }
+  reference <- as.character(reference)
+  if (length(reference) != 1L || !reference %in% run_ids) {
     cli::cli_abort(
       "{.arg reference} must be one of the runs: {.val {run_ids}}."
     )
   }
 
-  axis <- features[features$run_id == reference, ]
+  axis <- features[run_of == reference, ]
   features$predicted_location <- as.double(features$location)
   fits <- list()
   for (id in setdiff(run_ids, reference)) {
-    rows <- which(features$run_id == id)
+    rows <- which(run_of == id)
     run <- features[rows, ]
     pair <- function(run) {
       .pair_features(run, axis, tolerance, tolerance_unit, max_shift)
@@ -145,7 +148,7 @@ measure_ms_align <- function(
 
   list(
     features = features,
-    runs = .summarize_runs(features, fits, run_ids, reference),
+    runs = .summarize_runs(features, fits, run_of, reference),
     pairs = do.call(rbind, unname(lapply(fits, `[[`, "pairs"))),
     processing = list(
       version = 1L,
@@ -336,10 +339,10 @@ measure_ms_align <- function(
   stats::approxfun(at, aligned - at, rule = 2)
 }
 
-.summarize_runs <- function(features, fits, run_ids, reference) {
+.summarize_runs <- function(features, fits, run_of, reference) {
   shift <- features$predicted_location - features$location
   one <- function(id) {
-    moved <- shift[features$run_id == id]
+    moved <- shift[run_of == id]
     found <- fits[[id]]
     row <- tibble::tibble(
       run_id = id,
@@ -365,5 +368,5 @@ measure_ms_align <- function(
     }
     row
   }
-  do.call(rbind, lapply(run_ids, one))
+  do.call(rbind, lapply(unique(run_of), one))
 }
