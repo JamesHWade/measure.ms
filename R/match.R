@@ -140,6 +140,22 @@
 #' result$candidates[c("rank", "candidate_id", "score", "matched_peaks")]
 #' # The score alone can't choose between them. The shifted pairs show why.
 #' result$candidates$matches[[2]]
+#'
+#' # The scan points up and the library spectrum of theophylline points down.
+#' scan <- x$scans$.measures[[1]]
+#' reference <- library$peaks[[2]]
+#' plot(
+#'   scan$location,
+#'   100 * scan$value / max(scan$value),
+#'   type = "h",
+#'   xlim = c(90, 200),
+#'   ylim = c(-100, 100),
+#'   xlab = "m/z",
+#'   ylab = "Relative intensity (%)",
+#'   main = "Made-up scan (black) and theophylline spectrum (red)"
+#' )
+#' lines(reference$mz, -reference$intensity, type = "h", col = "red")
+#' abline(h = 0, col = "gray50")
 #' @export
 measure_ms_match <- function(
   x,
