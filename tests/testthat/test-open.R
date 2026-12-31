@@ -89,6 +89,24 @@ test_that("precursors keep the ion, window and energy of the first precursor", {
   expect_equal(precursors$collision_energy_unit, c("eV", "eV"))
 })
 
+test_that("placeholder instrument details are unknown", {
+  declared <- list(n_instruments = 1L)
+  info <- list(
+    model = "instrument model",
+    ionisation = "Unknown",
+    analyzer = "quadrupole"
+  )
+  expect_equal(
+    .mzr_instrument(info, declared),
+    list(
+      ionization_mode = NA_character_,
+      instrument_model = NA_character_,
+      analyzer = "quadrupole"
+    )
+  )
+  expect_true(all(is.na(.mzr_instrument(info, list(n_instruments = 2L)))))
+})
+
 test_that("a file with chromatograms only opens with no scans", {
   skip_without_mzr()
   run <- example_run("srm.mzML")

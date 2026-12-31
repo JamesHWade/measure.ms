@@ -262,7 +262,7 @@ measure_ms_collect <- function(
   has_precursor <- any(declared$n_precursors[rows] > 0L)
   omitted <- c(
     "Full instrument, sample and source file metadata",
-    "Processing history and acquisition settings",
+    "Processing history and scan settings, such as filter strings and ion mobility",
     "Reported TIC, base peak and other spectrum summaries",
     if (length(rows) < nrow(run$scans)) {
       paste("Scans not selected:", nrow(run$scans) - length(rows))

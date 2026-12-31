@@ -75,8 +75,12 @@
 }
 
 .mzr_instrument <- function(info, declared) {
+  # mzR writes "Unknown" for a missing detail. "instrument model" is the name of
+  # the general term, used when a file does not say which model.
+  unstated <- c("", "unknown", "instrument model")
   known <- function(x) {
-    if (rlang::is_string(x) && nzchar(trimws(x))) x else NA_character_
+    stated <- rlang::is_string(x) && !tolower(trimws(x)) %in% unstated
+    if (stated) x else NA_character_
   }
   modes <- c(
     "electrospray ionization" = "esi",
