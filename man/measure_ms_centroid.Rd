@@ -43,8 +43,8 @@ If a peak has a tail, its centroid lies toward the tail and away from the
 tallest point. Two overlapping peaks pull each other's centroid closer.
 
 A gap in the sampling ends a peak, because some files leave out runs of zeros.
-A gap is a step more than three times as wide as the steps on either side of
-it. Missing intensities count as zero.
+A gap is a step more than three times as wide as the median of the 11 steps
+around it. Missing intensities count as zero.
 
 Peaks made of only a few ion counts often break into several centroids. Use
 \code{min_intensity} to leave them out.
@@ -84,5 +84,17 @@ x <- measure::measure_acquisition(
     )
   )
 )
-measure_ms_centroid(x)$scans$.measures[[1]]
+centroid <- measure_ms_centroid(x)$scans$.measures[[1]]
+centroid
+
+profile <- x$scans$.measures[[1]]
+plot(
+  profile$location,
+  profile$value,
+  type = "o",
+  xlab = "m/z",
+  ylab = "Intensity (counts)",
+  main = "One simulated profile peak and its centroid"
+)
+segments(centroid$location, 0, y1 = centroid$value, col = "red", lwd = 2)
 }

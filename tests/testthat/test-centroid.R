@@ -62,6 +62,26 @@ test_that("many shallow dips in a row are resolved from the shallowest", {
   )
 })
 
+test_that("one narrow step doesn't make its neighbors look like gaps", {
+  mz <- c(100, 100.001, 100.0011, 100.0021, 100.0031)
+  expect_length(.pick_peaks(mz, c(0, 8, 10, 8, 0), 0, 0.5)$mz, 1L)
+  even <- seq(200, 200.02, by = 0.001)
+  extra <- sort(c(even, 200.0101))
+  signal <- gaussian(extra, 200.01, 100)
+  expect_length(.pick_peaks(extra, signal, 0.01, 0.5)$mz, 1L)
+})
+
+test_that("a point alone between two gaps is a peak of its own", {
+  left <- seq(100, 100.02, by = 0.001)
+  mz <- c(left, 100.04, left + 0.06)
+  signal <- c(gaussian(left, 100.01, 100), 50, gaussian(left, 100.01, 100))
+  expect_equal(
+    .pick_peaks(mz, signal, 0.01, 0.5)$mz,
+    c(100.01, 100.04, 100.07),
+    tolerance = 1e-7
+  )
+})
+
 test_that("a gap in the sampling ends a peak", {
   mz <- c(100, 100.001, 100.002, 100.02, 100.021, 100.022)
   out <- .pick_peaks(mz, c(5, 10, 9, 9, 10, 5), 0, 0.5)

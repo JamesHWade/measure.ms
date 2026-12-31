@@ -23,8 +23,8 @@
 #' tallest point. Two overlapping peaks pull each other's centroid closer.
 #'
 #' A gap in the sampling ends a peak, because some files leave out runs of zeros.
-#' A gap is a step more than three times as wide as the steps on either side of
-#' it. Missing intensities count as zero.
+#' A gap is a step more than three times as wide as the median of the 11 steps
+#' around it. Missing intensities count as zero.
 #'
 #' Peaks made of only a few ion counts often break into several centroids. Use
 #' `min_intensity` to leave them out.
@@ -71,7 +71,19 @@
 #'     )
 #'   )
 #' )
-#' measure_ms_centroid(x)$scans$.measures[[1]]
+#' centroid <- measure_ms_centroid(x)$scans$.measures[[1]]
+#' centroid
+#'
+#' profile <- x$scans$.measures[[1]]
+#' plot(
+#'   profile$location,
+#'   profile$value,
+#'   type = "o",
+#'   xlab = "m/z",
+#'   ylab = "Intensity (counts)",
+#'   main = "One simulated profile peak and its centroid"
+#' )
+#' segments(centroid$location, 0, y1 = centroid$value, col = "red", lwd = 2)
 #' @export
 measure_ms_centroid <- function(
   x,
@@ -184,8 +196,7 @@ measure_ms_centroid <- function(
   }
   # Put a zero in each gap, so that no peak crosses one.
   step <- diff(mz)
-  beside <- pmin(c(Inf, step[-length(step)]), c(step[-1L], Inf))
-  gap <- which(step > 3 * beside)
+  gap <- which(step > 3 * .usual_step(step))
   place <- c(seq_len(n), gap + 0.5)
   order <- order(place)
   original <- c(seq_len(n), rep(NA_integer_, length(gap)))[order]
@@ -234,6 +245,16 @@ measure_ms_centroid <- function(
     first = original[first],
     last = original[last]
   )
+}
+
+# The median of the 11 steps around each one. A single odd step or an isolated
+# point between two gaps doesn't change it.
+.usual_step <- function(step) {
+  width <- min(11L, length(step) - (length(step) + 1L) %% 2L)
+  if (width < 3L) {
+    return(rep(stats::median(step), length(step)))
+  }
+  as.numeric(stats::runmed(step, width, endrule = "constant"))
 }
 
 # Remove maxima that rise too little above the dip beside them, smallest first
