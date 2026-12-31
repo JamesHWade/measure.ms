@@ -88,6 +88,7 @@ plot(
   pattern$mz,
   100 * pattern$relative_abundance,
   type = "h",
+  ylim = c(0, 100),
   xlab = "m/z",
   ylab = "Relative abundance (\%)",
   main = "Calculated isotope pattern of dichlorobenzene"
