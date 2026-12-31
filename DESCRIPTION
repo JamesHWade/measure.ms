@@ -23,6 +23,7 @@ Imports:
     rlang,
     tibble
 Suggests:
+    enviPat,
     mzR,
     ncdf4,
     testthat (>= 3.0.0),

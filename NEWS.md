@@ -14,4 +14,6 @@
 * The guide [Read runs that core measure
   cannot](https://jameshwade.github.io/measure.ms/articles/read-runs.html) shows
   each reader on measured files.
+* `measure_ms_ions()` calculates the m/z and isotope pattern of an adduct from a
+  formula. The result works as the targets of `measure::measure_ms_targets()`.
 * The package registers with measure as the mass spectrometry pack.

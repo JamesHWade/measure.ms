@@ -10,6 +10,8 @@ reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:
 - ANDI-MS in NetCDF-4 form
 - any of these when the run is too large to load
 
+It also calculates the ions to look for from a formula.
+
 ## Installation
 
 ```r
@@ -17,6 +19,7 @@ reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:
 pak::pak("JamesHWade/measure.ms")
 BiocManager::install("mzR") # mzML and mzXML
 install.packages("ncdf4") # ANDI-MS
+install.packages("enviPat") # isotope masses
 ```
 
 ## Read a run
@@ -75,12 +78,25 @@ run$chromatograms
 measure_ms_chromatograms(run, "standard", "inj-1", "file-1")
 ```
 
+## Look for a compound by its formula
+
+`measure_ms_ions()` calculates the m/z of each adduct, with its isotope pattern if
+you ask for one. The result works as the targets of
+`measure::measure_ms_targets()`. The
+[guide](https://jameshwade.github.io/measure.ms/articles/find-ions.html) checks a
+calculated pattern against a measured one.
+
+```r
+compounds <- data.frame(candidate_id = "caffeine", formula = "C8H10N4O2")
+measure_ms_ions(compounds, c("[M+H]+", "[M+Na]+"), isotopes = "combined")
+```
+
 ## What comes next
 
 - Peak picking in profile scans, feature detection without a target list, and
   retention alignment
   ([#336](https://github.com/JamesHWade/measure/issues/336))
-- Ion masses from formulas, and comparison with spectral libraries
+- Comparison of fragment spectra with a library
   ([#337](https://github.com/JamesHWade/measure/issues/337))
 
 The [package boundary](https://github.com/JamesHWade/measure/blob/main/inst/specs/ms-backend-boundary-v1.md)
