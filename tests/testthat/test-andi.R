@@ -94,7 +94,7 @@ test_that("both NetCDF forms match the core reader", {
 
   expect_equal(measure_ms_open(classic)$format, "ANDI-MS NetCDF-3")
   expect_equal(measure_ms_open(v4)$format, "ANDI-MS NetCDF-4")
-  expect_equal(core$scans$.measures[[3]]$value, c(5, 500))
+  expect_equal(core$scans$.measures[[3]]$value, c(5, 500), tolerance = 0)
   expect_same_run(collect(measure_ms_open(classic)), core)
   expect_same_run(collect(measure_ms_open(v4)), core)
 })
@@ -131,8 +131,8 @@ test_that("missing values are found before scaling", {
     expect_same_run(x, core)
   }
   # The last case marks the third and fourth values as missing.
-  expect_equal(x$scans$.measures[[1]]$value, c(10, 20, NA))
-  expect_equal(x$scans$.measures[[3]]$value, c(NA, 500))
+  expect_equal(x$scans$.measures[[1]]$value, c(10, 20, NA), tolerance = 0)
+  expect_equal(x$scans$.measures[[3]]$value, c(NA, 500), tolerance = 0)
 })
 
 test_that("the default fill value of a double is missing", {
