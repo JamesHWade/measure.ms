@@ -19,4 +19,6 @@
 * `measure_ms_match()` compares fragment spectra with a library by cosine,
   modified cosine or neutral-loss score. It returns every candidate with the
   paired peaks behind its score.
+* `measure_ms_centroid()` turns profile spectra into centroids and leaves the
+  original as it was. Each centroid points back to a profile point.
 * The package registers with measure as the mass spectrometry pack.

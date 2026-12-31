@@ -79,6 +79,15 @@ run$chromatograms
 measure_ms_chromatograms(run, "standard", "inj-1", "file-1")
 ```
 
+## Turn profile spectra into centroids
+
+Tracing and matching need centroids. `measure_ms_centroid()` calculates them from
+profile spectra. It returns a new record, so you keep the original points.
+
+```r
+centroids <- measure_ms_centroid(profile_record, min_intensity = 100)
+```
+
 ## Look for a compound by its formula
 
 `measure_ms_ions()` calculates the m/z of each adduct, with its isotope pattern if
@@ -106,8 +115,7 @@ result$candidates
 
 ## What comes next
 
-- Peak picking in profile scans, feature detection without a target list, and
-  retention alignment
+- Feature detection without a target list, and retention alignment
   ([#336](https://github.com/JamesHWade/measure/issues/336))
 
 The [package boundary](https://github.com/JamesHWade/measure/blob/main/inst/specs/ms-backend-boundary-v1.md)
