@@ -97,7 +97,7 @@ measure_ms_extract <- function(
   rows <- match(chosen$scan_id, run$scans$scan_id)
 
   pages <- split(rows, .assign_pages(run$scans$point_count[rows], page_points))
-  parts <- .with_mzr(run$path, function(file) {
+  parts <- .with_run(run, function(file) {
     lapply(pages, function(rows) {
       trace(rows, .read_spectra(file, run, rows), mz_ranges)
     })

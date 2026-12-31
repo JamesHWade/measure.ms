@@ -7,13 +7,16 @@ reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:
 - mzML with MS-Numpress compression
 - mzML with only chromatograms, as in SRM and MRM runs
 - mzXML
+- ANDI-MS in NetCDF-4 form
+- any of these when the run is too large to load
 
 ## Installation
 
 ```r
 # install.packages(c("pak", "BiocManager"))
 pak::pak("JamesHWade/measure.ms")
-BiocManager::install("mzR")
+BiocManager::install("mzR") # mzML and mzXML
+install.packages("ncdf4") # ANDI-MS
 ```
 
 ## Read a run
@@ -71,8 +74,6 @@ measure_ms_chromatograms(run, "standard", "inj-1", "file-1")
 
 ## What comes next
 
-- NetCDF-4
-  ([#335](https://github.com/JamesHWade/measure/issues/335))
 - Peak picking in profile scans, feature detection without a target list, and
   retention alignment
   ([#336](https://github.com/JamesHWade/measure/issues/336))

@@ -1,15 +1,16 @@
 #' Open a mass spectrometry run without loading its spectra
 #'
-#' Read the scan table of an mzML or mzXML file through
-#' \pkg{mzR}, including files with MS-Numpress compression. The spectra stay on
+#' Read the scan table of an mzML, mzXML or ANDI-MS file. The spectra stay on
 #' disk until you ask for them, so you can look through a large run and choose
 #' scans before using memory for them.
 #'
 #' Core measure reads ordinary mzML with [measure::measure_read_mzml()] and
-#' needs no Bioconductor packages. Use this function for the files that reader
-#' does not accept.
+#' classic ANDI-MS with [measure::measure_read_andi_ms()], and needs no other
+#' packages. Use this function for the files those readers do not accept: mzXML,
+#' MS-Numpress compression, NetCDF-4, and runs too large to load.
 #'
-#' @param path Path to one local mzML or mzXML file.
+#' @param path Path to one local mzML, mzXML or ANDI-MS (`.cdf`) file. ANDI-MS
+#'   files need the \pkg{ncdf4} package and the others need \pkg{mzR}.
 #' @param polarity,spectrum_type What to record for scans that leave these out,
 #'   if you know it from the method: `"positive"` or `"negative"`, and
 #'   `"centroid"` or `"profile"`. A scan that states its own value keeps it. The
@@ -60,31 +61,14 @@ measure_ms_open <- function(path, polarity = NULL, spectrum_type = NULL) {
     spectrum_type = .check_choice(spectrum_type, c("centroid", "profile"))
   )
   format <- .detect_format(path)
-  .check_mzr(format)
-
-  declared <- switch(
-    format,
-    mzML = .read_mzml_declarations(path),
-    mzXML = .read_mzxml_declarations(path)
-  )
-  read <- .with_mzr(path, function(file) {
-    list(
-      header = if (length(file) > 0L) mzR::header(file),
-      # nChrom() crashes R on an mzXML file, which has no chromatograms.
-      chromatograms = if (declared$n_chromatograms > 0L) {
-        mzR::chromatogramHeader(file)
-      },
-      instrument = mzR::instrumentInfo(file)
-    )
-  })
-  .check_count(read$header, declared$n_scans, "spectr{?um/a}")
-  .check_count(
-    read$chromatograms,
-    declared$n_chromatograms,
-    "chromatogram{?s}"
-  )
-
-  scans <- .mzr_scans(read$header, declared)
+  .check_backend(format)
+  call <- rlang::current_env()
+  read <- if (.is_netcdf(format)) {
+    .open_andi(path, call)
+  } else {
+    .open_mzr(path, format, call)
+  }
+  scans <- read$scans
   for (field in names(supplied)) {
     unknown <- is.na(scans[[field]])
     supplied[[field]] <- list(value = supplied[[field]], scans = unknown)
@@ -99,34 +83,19 @@ measure_ms_open <- function(path, polarity = NULL, spectrum_type = NULL) {
       modified = info$mtime,
       sha256 = digest::digest(file = path, algo = "sha256"),
       format = format,
-      backend = paste("mzR", utils::packageVersion("mzR")),
+      backend = read$backend,
       scans = scans,
-      precursors = .mzr_precursors(read$header, declared),
-      chromatograms = .mzr_chromatograms(read$chromatograms, declared),
-      instrument = .mzr_instrument(read$instrument, declared),
-      declared = declared,
+      precursors = read$precursors,
+      chromatograms = read$chromatograms,
+      instrument = read$instrument,
+      units = read$units,
+      source_scan_id = read$source_scan_id,
+      first_point = read$first_point,
+      declared = read$declared,
       supplied = supplied
     ),
     class = "measure_ms_run"
   )
-}
-
-.check_count <- function(header, expected, noun, call = rlang::caller_env()) {
-  found <- if (is.null(header)) 0L else nrow(header)
-  if (found != expected) {
-    cli::cli_abort(
-      c(
-        "The index does not match the file.",
-        x = paste0(
-          "The file contains {expected} ",
-          noun,
-          ", but mzR found {found}."
-        ),
-        i = "The file may be cut short or have a damaged index."
-      ),
-      call = call
-    )
-  }
 }
 
 #' @export
@@ -200,6 +169,21 @@ print.measure_ms_run <- function(x, ...) {
 .detect_format <- function(path, call = rlang::caller_env()) {
   start <- readBin(path, "raw", n = 4096L)
   has <- function(text) length(grepRaw(text, start, fixed = TRUE)) > 0L
+  if (identical(start[1:4], as.raw(c(0x89, 0x48, 0x44, 0x46)))) {
+    return("ANDI-MS NetCDF-4")
+  }
+  if (identical(start[1:3], charToRaw("CDF"))) {
+    return("ANDI-MS NetCDF-3")
+  }
+  if (identical(start[1:2], as.raw(c(0x1f, 0x8b)))) {
+    cli::cli_abort(
+      c(
+        "{.file {basename(path)}} is compressed with gzip.",
+        i = "Decompress it first, for example with {.code R.utils::gunzip()}."
+      ),
+      call = call
+    )
+  }
   if (has("<!DOCTYPE")) {
     cli::cli_abort(
       "Files with a document type declaration are not supported.",
@@ -213,31 +197,43 @@ print.measure_ms_run <- function(x, ...) {
     return("mzML")
   }
   cli::cli_abort(
-    "{.file {basename(path)}} is not an mzML or mzXML file.",
+    "{.file {basename(path)}} is not an mzML, mzXML or NetCDF file.",
     call = call
   )
 }
 
-.check_mzr <- function(format, call = rlang::caller_env()) {
-  if (!.has_mzr()) {
+.is_netcdf <- function(format) {
+  startsWith(format, "ANDI-MS")
+}
+
+.check_backend <- function(format, call = rlang::caller_env()) {
+  package <- if (.is_netcdf(format)) "ncdf4" else "mzR"
+  install <- if (.is_netcdf(format)) {
+    "install.packages(\"ncdf4\")"
+  } else {
+    "BiocManager::install(\"mzR\")"
+  }
+  if (!.has_package(package)) {
     cli::cli_abort(
       c(
-        "The mzR package is needed to read {format} files.",
-        i = "Install it with {.code BiocManager::install(\"mzR\")}."
+        "The {package} package is needed to read {format} files.",
+        i = "Install it with {.code {install}}."
       ),
       call = call
     )
   }
 }
 
-.has_mzr <- function() {
-  requireNamespace("mzR", quietly = TRUE)
+.has_package <- function(package) {
+  requireNamespace(package, quietly = TRUE)
 }
 
-# Close the file even when `code` fails. mzR handles are external pointers that
-# do not survive saving, so nothing else in the package keeps one.
-.with_mzr <- function(path, code) {
-  file <- mzR::openMSfile(path, backend = "pwiz")
-  on.exit(mzR::close(file))
-  code(file)
+# Run `code` on the open file and close it afterwards, even after an error.
+# These handles do not survive saving, so nothing else in the package keeps one.
+.with_run <- function(run, code) {
+  if (.is_netcdf(run$format)) {
+    .with_ncdf4(run$path, code)
+  } else {
+    .with_mzr(run$path, code)
+  }
 }

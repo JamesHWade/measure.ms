@@ -1,10 +1,11 @@
-# CI sets MEASURE_MS_REQUIRE_MZR so that a missing backend fails the check
+# CI sets MEASURE_MS_REQUIRE_BACKENDS so that a missing backend fails the check
 # instead of skipping the tests that matter most.
-skip_without_mzr <- function() {
-  if (!identical(Sys.getenv("MEASURE_MS_REQUIRE_MZR"), "true")) {
-    testthat::skip_if_not_installed("mzR")
+skip_without <- function(package) {
+  if (!identical(Sys.getenv("MEASURE_MS_REQUIRE_BACKENDS"), "true")) {
+    testthat::skip_if_not_installed(package)
   }
 }
+skip_without_mzr <- function() skip_without("mzR")
 
 example_run <- function(name) {
   measure_ms_open(system.file(
