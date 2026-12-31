@@ -105,8 +105,19 @@
 #'     })
 #'   )
 #' )
-#' found <- measure_ms_features(x, peak_width = c(4, 12))
-#' found$features[c("feature_id", "mz", "location", "start", "end", "area")]
+#' found <- measure_ms_features(x, peak_width = c(4, 12))$features
+#' found[c("feature_id", "mz", "location", "start", "end", "area")]
+#'
+#' plot(
+#'   time,
+#'   intensity,
+#'   type = "l",
+#'   xlab = "Retention time (s)",
+#'   ylab = "Intensity (counts)",
+#'   main = "Two simulated ions at m/z 132.1019 and their limits"
+#' )
+#' abline(v = c(found$start, found$end), lty = 2, col = "gray50")
+#' points(found$location, found$height, pch = 19, col = "red")
 #' @export
 measure_ms_features <- function(
   x,
@@ -142,9 +153,12 @@ measure_ms_features <- function(
   .check_number(min_points, "min_points", least = 1)
   scans <- .survey_scans(x, stream_id, polarity)
   # Loading xcms warns about a name shared by two of its dependencies.
-  suppressWarnings(
-    rlang::check_installed("xcms", reason = "to find features.")
-  )
+  if (!suppressWarnings(.has_package("xcms"))) {
+    cli::cli_abort(c(
+      "The xcms package is needed to find features.",
+      i = "Install it with {.code BiocManager::install(\"xcms\")}."
+    ))
+  }
 
   points <- .flatten_scans(scans)
   if (method == "matched_filter") {

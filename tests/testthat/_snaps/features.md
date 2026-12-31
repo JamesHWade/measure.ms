@@ -93,3 +93,12 @@
       ! The scans are too far apart for peaks this narrow.
       i The scans are 0.5 apart on average, and the widest `peak_width` is 0.4.
 
+# a missing xcms is reported with the way to install it
+
+    Code
+      measure_ms_features(x, c(4, 16))
+    Condition
+      Error in `measure_ms_features()`:
+      ! The xcms package is needed to find features.
+      i Install it with `BiocManager::install("xcms")`.
+

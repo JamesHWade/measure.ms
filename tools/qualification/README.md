@@ -197,21 +197,32 @@ programs get the same centroids. The script needs uv.
 Rscript tools/qualification/features_compare.R pool1.mzML pool3.mzML 2 10 2000
 ```
 
-Results on 2026-12-31 with xcms 4.12.0 and pyOpenMS 3.5.0, for peaks of at least
-2,000 counts in the two serum runs from the centroid check:
+The rules for which peaks count, and the limit of 80% in each direction, were set
+on two serum runs. The script then ran unchanged on two pesticide runs that had not
+been used for anything here. They are the same mixture, acquired in two ways.
+Results on 2026-12-31 with xcms 4.12.0 and pyOpenMS 3.5.0:
 
 | Run | Our features | Found in both runs | Of those, in OpenMS | OpenMS peaks | Found in both runs | Of those, in ours |
 |---|---|---|---|---|---|---|
+| **New data** | | | | | | |
+| `PestMix1_DDA.mzML` | 119 | 115 | 100% | 118 | 118 | 100% |
+| `PestMix1_SWATH.mzML` | 93 | 93 | 100% | 95 | 94 | 96.8% |
+| **Used to set the rules** | | | | | | |
 | `POS_1` | 170 | 146 | 90.4% | 146 | 131 | 84.7% |
 | `POS_3` | 161 | 145 | 91.0% | 126 | 114 | 86.8% |
 
-The limit is 80% in each direction. It was set after a first look at the data,
-together with the rules for which peaks count. The plan had been to ask for 90% of
-all OpenMS peaks, but only 63% matched. Many of the rest were long stretches of
-background from ions such as m/z 124.0866, or slopes that end at the edge of a
-trace.
+All four are measured runs from MsDataHub. The serum runs are the ones in the
+centroid check. The pesticide runs used peak widths of 3 to 30 s, as in the xcms
+tutorial for these files, and a height of 100 counts. A first try with 2,000 counts,
+the value for serum, left no repeating OpenMS peaks to compare. The tallest peak in
+these runs has 8,000 counts.
 
-The peaks we miss are mostly weak or lie on a strong background. The largest is at
+For serum, the plan had been to ask for 90% of all OpenMS peaks, but only 63%
+matched. Many of the rest were long stretches of background from ions such as m/z
+124.0866, or slopes that end at the edge of a trace. That is why the rules leave such
+peaks out.
+
+The serum peaks we miss are mostly weak or lie on a strong background. The largest is at
 163 s on m/z 124.0866. It has 25,000 counts, but the same ion reaches 200,000
 elsewhere in the run. Lowering `min_snr` from 10 to 1 doesn't bring it back.
 
@@ -238,18 +249,22 @@ several ions reach a maximum together. It needs uv.
 Rscript tools/qualification/gc_compare.R a0806_077.cdf 5 10000
 ```
 
-| Run | PyMassSpec peaks with three rising ions | Found | Rising ions found |
-|---|---|---|---|
-| `a0806_077.cdf` | 86 | 97.7% | 97.5% of 1,073 |
-| `gc01_0812_066.cdf` | 109 | 98.2% | 99.2% of 1,486 |
+| Run | Peak width | PyMassSpec peaks with three rising ions | Found | Rising ions found |
+|---|---|---|---|---|
+| **New data** | | | | |
+| `MM-10.0_1_no_processing.cdf` | 2.5 s | 112 | 99.1% | 99.5% of 1,507 |
+| **Used to choose the default** | | | | |
+| `a0806_077.cdf` | 5 s | 86 | 97.7% | 97.5% of 1,073 |
+| `gc01_0812_066.cdf` | 5 s | 109 | 98.2% | 99.2% of 1,486 |
 
 An ion is rising if it reaches three times its median within 15 seconds. The limit
-of 90% was set before this comparison, and the first run failed with 67% and 66%.
-The cause was the signal-to-noise ratio in xcms. For matched filtering it divides by
-the average signal in an m/z slice, and that average includes the peaks. At the xcms
-default of 10, tall peaks of m/z 73 hid clear ones that were 20 times smaller. So
+of 90% was set before the first comparison, which failed with 67% and 66%. The cause
+was the signal-to-noise ratio in xcms. For matched filtering it divides by the average
+signal in an m/z slice, and that average includes the peaks. At the xcms default of
+10, tall peaks of m/z 73 hid clear ones that were 20 times smaller. So
 `measure_ms_features()` sets no limit on the ratio for this method and leaves the
-choice to `min_height`. It also lifts the xcms limit of five peaks per slice.
+choice to `min_height`. It also lifts the xcms limit of five peaks per slice. The
+third run was first used after that change.
 
 ### Why xcms
 

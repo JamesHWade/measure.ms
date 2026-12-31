@@ -216,3 +216,10 @@ test_that("settings are checked", {
   skip_without("xcms")
   expect_snapshot(error = TRUE, measure_ms_features(x, c(0.1, 0.4)))
 })
+
+test_that("a missing xcms is reported with the way to install it", {
+  withr::local_seed(1)
+  x <- survey_run(elute(ions, time), time)
+  local_mocked_bindings(.has_package = function(package) FALSE)
+  expect_snapshot(error = TRUE, measure_ms_features(x, c(4, 16)))
+})

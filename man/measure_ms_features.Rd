@@ -144,8 +144,19 @@ x <- measure::measure_acquisition(
     })
   )
 )
-found <- measure_ms_features(x, peak_width = c(4, 12))
-found$features[c("feature_id", "mz", "location", "start", "end", "area")]
+found <- measure_ms_features(x, peak_width = c(4, 12))$features
+found[c("feature_id", "mz", "location", "start", "end", "area")]
+
+plot(
+  time,
+  intensity,
+  type = "l",
+  xlab = "Retention time (s)",
+  ylab = "Intensity (counts)",
+  main = "Two simulated ions at m/z 132.1019 and their limits"
+)
+abline(v = c(found$start, found$end), lty = 2, col = "gray50")
+points(found$location, found$height, pch = 19, col = "red")
 \dontshow{\}) # examplesIf}
 }
 \seealso{
