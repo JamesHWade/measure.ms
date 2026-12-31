@@ -41,12 +41,27 @@
 #' @examplesIf requireNamespace("mzR", quietly = TRUE)
 #' path <- system.file("extdata", "numpress.mzML", package = "measure.ms")
 #' run <- measure_ms_open(path)
-#' measure_ms_extract(
+#' survey <- run$scans$scan_index[run$scans$spectrum_type %in% "centroid"]
+#' traces <- measure_ms_extract(
 #'   run,
 #'   polarity = "positive",
-#'   ms_level = 2,
-#'   mz_ranges = list(tic = NULL, "m/z 120.25" = c(120.2, 120.3))
+#'   ms_level = 1,
+#'   mz_ranges = list(tic = NULL, "m/z 250.5" = c(250.4, 250.6)),
+#'   scans = survey
 #' )
+#' traces[c("trace", "retention_time", "value", "status")]
+#'
+#' tic <- traces[traces$trace == "tic", ]
+#' ion <- traces[traces$trace == "m/z 250.5", ]
+#' plot(
+#'   tic$retention_time,
+#'   tic$value,
+#'   type = "b",
+#'   xlab = "Retention time (s)",
+#'   ylab = "Summed intensity (counts)",
+#'   main = "Synthetic run: all ions (black) and m/z 250.5 (red)"
+#' )
+#' lines(ion$retention_time, ion$value, type = "b", col = "red")
 #' @export
 measure_ms_extract <- function(
   run,

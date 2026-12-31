@@ -50,7 +50,7 @@ test_that("traces report the sums written to the file", {
   )
 
   expect_equal(x$trace, c("tic", "tic", "high", "high"))
-  expect_equal(x$value, c(330, 0, 300, 0))
+  expect_equal(x$value, c(330, 0, 300, 0), tolerance = 0)
   expect_equal(
     x$status,
     c("calculated", "empty_scan", "calculated", "empty_scan")
