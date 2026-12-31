@@ -14,7 +14,7 @@ test_that("centWave finds each simulated ion and nothing else", {
 
   expect_equal(nrow(found), 5L)
   expect_identical(found$feature_id, sprintf("F%04d", 1:5))
-  expect_false(is.unsorted(found$mz))
+  expect_false(is.unsorted(round(found$mz, 6)))
   # Two ions have the same m/z, so noise decides which comes first.
   found <- found[order(round(found$mz, 1), found$location), ]
   expect_lt(max(abs(found$mz / ions$mz - 1)), 3e-6)
@@ -27,6 +27,39 @@ test_that("centWave finds each simulated ion and nothing else", {
   )
   expect_true(all(found$start < found$location & found$location < found$end))
   expect_equal(found$width, found$end - found$start)
+})
+
+test_that("heights are right when each scan holds only one ion", {
+  skip_without("xcms")
+  trace <- function(center) 5000 * exp(-((time - center) / 2)^2) + 20
+  alone <- survey_run(lapply(trace(60), function(i) peaks(200, i)), time)
+  pair <- survey_run(
+    Map(function(a, b) peaks(c(200, 300), c(a, b)), trace(60), trace(60)),
+    time
+  )
+  for (x in list(alone, pair)) {
+    found <- measure_ms_features(x, c(4, 12))$features
+    expect_equal(found$height, rep(5020, nrow(found)))
+    expect_equal(
+      found$area,
+      rep(5000 * 2 * sqrt(pi) + 20 * found$width[[1]], nrow(found)),
+      tolerance = 0.01
+    )
+  }
+  expect_equal(nrow(found), 2L)
+})
+
+test_that("peaks that fill a short run need a lower ratio", {
+  skip_without("xcms")
+  short <- seq(0, 60, by = 0.5)
+  trace <- 5000 *
+    exp(-((short - 25) / 2)^2) +
+    3000 * exp(-((short - 31) / 2)^2) +
+    20
+  x <- survey_run(lapply(trace, function(i) peaks(132.1019, i)), short)
+  expect_equal(nrow(measure_ms_features(x, c(4, 12))$features), 0L)
+  found <- measure_ms_features(x, c(4, 12), min_snr = 3)$features
+  expect_equal(found$location, c(25, 31), tolerance = 0.05)
 })
 
 test_that("each feature points back to its run", {

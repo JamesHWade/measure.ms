@@ -266,6 +266,14 @@ signal in an m/z slice, and that average includes the peaks. At the xcms default
 choice to `min_height`. It also lifts the xcms limit of five peaks per slice. The
 third run was first used after that change.
 
+### A fault in xcms
+
+In xcms 4.12.0, the ion trace behind centWave can include the first point of the next
+scan. This happens when the last point of a scan and the first point of the next
+belong to the same ion. A simulated run of one ion with a height of 5,020 came back as
+9,739. `measure_ms_features()` avoids this by ending every scan with a zero above the
+highest m/z. The runs above gave the same features with and without the zeros.
+
 ### Why xcms
 
 | Option | Decision |

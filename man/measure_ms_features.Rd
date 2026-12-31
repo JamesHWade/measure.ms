@@ -68,7 +68,8 @@ A list with:
 limits, and \code{width} is the time between the limits.
 \item \code{mz} is the mean over the peak weighted by intensity. \code{mz_min} and
 \code{mz_max} are the lowest and highest values around the top of the peak.
-\item \code{height} is the tallest point. \code{area} is intensity multiplied by time,
+\item \code{height} is the tallest point. If \code{"centwave"} assigns several points of one
+scan to an ion, it adds them up. \code{area} is intensity multiplied by time,
 between the limits. Neither has a baseline taken off. The limits from
 \code{"matched_filter"} are narrow, so its areas are about 14\% too small.
 \item \code{snr} is the signal-to-noise ratio.
@@ -100,7 +101,9 @@ mislead:
 \itemize{
 \item \code{"centwave"} looks at the signal around the peak. If there is none, which is
 common in centroid data, the ratio is close to the height of the peak. A
-small peak on an ion with a strong background can fall below the limit.
+small peak on an ion with a strong background can fall below the limit. So
+can clear peaks that fill a third or more of a short run, because they
+raise the estimate of the noise.
 \item \code{"matched_filter"} divides by the average signal in the slice, and that
 average includes the peaks. A ratio of 10 hides clear peaks if the same ion
 also has much taller ones, as m/z 73 often does in GC-MS.
@@ -113,9 +116,9 @@ background give features too. A wide or uneven peak may be split in two.
 \examples{
 \dontshow{if (requireNamespace("xcms", quietly = TRUE)) withAutoprint(\{ # examplesIf}
 # A simulated run with two ions of the same m/z that partly overlap.
-time <- seq(0, 60, by = 0.5)
-intensity <- 5000 * exp(-((time - 25) / 2)^2) +
-  3000 * exp(-((time - 31) / 2)^2) + 20
+time <- seq(0, 180, by = 0.5)
+intensity <- 5000 * exp(-((time - 85) / 2)^2) +
+  3000 * exp(-((time - 91) / 2)^2) + 20
 x <- measure::measure_acquisition(
   measure::measure_record(
     samples = tibble::tibble(sample_id = "sample"),

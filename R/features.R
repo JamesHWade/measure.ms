@@ -45,7 +45,9 @@
 #' mislead:
 #'   * `"centwave"` looks at the signal around the peak. If there is none, which is
 #'     common in centroid data, the ratio is close to the height of the peak. A
-#'     small peak on an ion with a strong background can fall below the limit.
+#'     small peak on an ion with a strong background can fall below the limit. So
+#'     can clear peaks that fill a third or more of a short run, because they
+#'     raise the estimate of the noise.
 #'   * `"matched_filter"` divides by the average signal in the slice, and that
 #'     average includes the peaks. A ratio of 10 hides clear peaks if the same ion
 #'     also has much taller ones, as m/z 73 often does in GC-MS.
@@ -61,7 +63,8 @@
 #'       limits, and `width` is the time between the limits.
 #'     * `mz` is the mean over the peak weighted by intensity. `mz_min` and
 #'       `mz_max` are the lowest and highest values around the top of the peak.
-#'     * `height` is the tallest point. `area` is intensity multiplied by time,
+#'     * `height` is the tallest point. If `"centwave"` assigns several points of one
+#'       scan to an ion, it adds them up. `area` is intensity multiplied by time,
 #'       between the limits. Neither has a baseline taken off. The limits from
 #'       `"matched_filter"` are narrow, so its areas are about 14% too small.
 #'     * `snr` is the signal-to-noise ratio.
@@ -74,9 +77,9 @@
 #' @seealso [measure_ms_extract()] to look at the trace behind a feature.
 #' @examplesIf requireNamespace("xcms", quietly = TRUE)
 #' # A simulated run with two ions of the same m/z that partly overlap.
-#' time <- seq(0, 60, by = 0.5)
-#' intensity <- 5000 * exp(-((time - 25) / 2)^2) +
-#'   3000 * exp(-((time - 31) / 2)^2) + 20
+#' time <- seq(0, 180, by = 0.5)
+#' intensity <- 5000 * exp(-((time - 85) / 2)^2) +
+#'   3000 * exp(-((time - 91) / 2)^2) + 20
 #' x <- measure::measure_acquisition(
 #'   measure::measure_record(
 #'     samples = tibble::tibble(sample_id = "sample"),
@@ -160,16 +163,14 @@ measure_ms_features <- function(
     ))
   }
 
-  points <- .flatten_scans(scans)
-  if (method == "matched_filter") {
-    points <- .fill_empty_scans(points, bin_width)
-  }
+  points <- .flatten_scans(scans, margin = 3 * bin_width)
   settings <- if (method == "centwave") {
     list(
       ppm = ppm,
       peakwidth = as.numeric(peak_width),
       snthresh = min_snr,
-      prefilter = c(min_points, min_height),
+      # Above zero, so that the zeros that end each scan don't count as an ion.
+      prefilter = c(min_points, max(min_height, .Machine$double.xmin)),
       mzCenterFun = "wMean",
       integrate = 1,
       mzdiff = .same_ion,
@@ -190,7 +191,8 @@ measure_ms_features <- function(
   }
   found <- .run_xcms(method, points, settings)
   found <- found[found[, "maxo"] >= min_height, , drop = FALSE]
-  found <- found[order(found[, "mz"], found[, "rt"]), , drop = FALSE]
+  # Rounding keeps two peaks of one ion in order of time.
+  found <- found[order(round(found[, "mz"], 6), found[, "rt"]), , drop = FALSE]
 
   stream <- x$streams[x$streams$stream_id == scans$stream_id[[1L]], ]
   source <- match(stream$source_id, x$record$sources$source_id)
@@ -301,42 +303,38 @@ measure_ms_features <- function(
 }
 
 # One vector of m/z and intensity over all scans, with m/z increasing in each.
-.flatten_scans <- function(scans) {
+#
+# Each scan ends with a zero above every real m/z, for two reasons. If the last
+# point of a scan and the first point of the next belong to the same ion, the
+# trace in centWave adds them together, so a run of one ion got nearly twice its
+# height. And the matched filter fails on a scan without points.
+.flatten_scans <- function(scans, margin = 1) {
   mz <- lapply(scans$.measures, `[[`, "location")
   intensity <- lapply(scans$.measures, `[[`, "value")
   scan <- rep(seq_along(mz), lengths(mz))
   mz <- as.numeric(unlist(mz))
   intensity <- as.numeric(unlist(intensity))
   keep <- which(is.finite(intensity) & intensity > 0)
-  keep <- keep[order(scan[keep], mz[keep])]
-  list(
-    mz = mz[keep],
-    int = intensity[keep],
-    scantime = scans$retention_time,
-    valsPerSpect = tabulate(scan[keep], nrow(scans))
-  )
-}
-
-# The matched filter fails on a scan without points. Give each one a zero in a
-# slice of its own, above every real m/z.
-.fill_empty_scans <- function(points, bin_width) {
-  empty <- which(points$valsPerSpect == 0L)
-  if (length(points$mz) == 0L || length(empty) == 0L) {
-    return(points)
+  if (length(keep) == 0L) {
+    return(NULL)
   }
-  scan <- rep(seq_along(points$valsPerSpect), points$valsPerSpect)
-  order <- order(c(scan, empty))
-  beyond <- rep(max(points$mz) + 3 * bin_width, length(empty))
-  points$mz <- c(points$mz, beyond)[order]
-  points$int <- c(points$int, numeric(length(empty)))[order]
-  points$valsPerSpect[empty] <- 1L
-  points
+  every <- seq_len(nrow(scans))
+  scan <- c(scan[keep], every)
+  mz <- c(mz[keep], rep(1.01 * max(mz[keep]) + margin, length(every)))
+  intensity <- c(intensity[keep], numeric(length(every)))
+  order <- order(scan, mz)
+  list(
+    mz = mz[order],
+    int = intensity[order],
+    scantime = scans$retention_time,
+    valsPerSpect = tabulate(scan, length(every))
+  )
 }
 
 .run_xcms <- function(method, points, settings, call = rlang::caller_env()) {
   none <- matrix(numeric(), 0L, length(.xcms_columns))
   colnames(none) <- .xcms_columns
-  if (length(points$mz) == 0L || length(points$scantime) < 2L) {
+  if (length(points$scantime) < 2L) {
     return(none)
   }
   search <- if (method == "centwave") {
