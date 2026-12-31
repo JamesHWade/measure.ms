@@ -239,6 +239,12 @@ of its own. Half of the areas were at least 1.6% low, and 90% were between 3.5% 
 and 0.3% high. When two peaks of one ion were 1.3 or 1.7 times their half-height width
 apart, it found 70 of 80.
 
+The time of a feature is the center of the best wavelet, as in xcms. In the serum runs,
+only 34% to 37% of these times are those of the tallest point, and 87% to 92% are within
+two scans of it. The center is the better estimate. In three simulated runs with a scan
+every 0.5 s, its median error was 0.11 s for ions below 2,000 counts, against 0.26 s for
+the tallest point. Above 10,000 counts, the two were about equal.
+
 ### GC-MS with matched filtering
 
 `gc_compare.R` compares matched filtering with

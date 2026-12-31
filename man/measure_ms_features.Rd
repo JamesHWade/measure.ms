@@ -64,8 +64,11 @@ A list with:
 \item \code{features}, a tibble with one row per feature, ordered by m/z:
 \itemize{
 \item \code{run_id} is the injection, and \code{feature_id} is unique within it.
-\item \code{location}, \code{start} and \code{end} are the retention times of the peak and its
-limits, and \code{width} is the time between the limits.
+\item \code{location} is the retention time at the center of the wavelet or filter
+that fits the peak. The tallest point is usually within two scans of it,
+but moves more from run to run. \code{scan_id} is the scan at \code{location}.
+\item \code{start} and \code{end} are the limits of the peak, and \code{width} is the time
+between them.
 \item \code{mz} is the mean over the peak weighted by intensity. \code{mz_min} and
 \code{mz_max} are the lowest and highest values around the top of the peak.
 \item \code{height} is the tallest point. If \code{"centwave"} assigns several points of one
@@ -73,7 +76,6 @@ scan to an ion, it adds them up. \code{area} is intensity multiplied by time,
 between the limits. Neither has a baseline taken off. The limits from
 \code{"matched_filter"} are narrow, so its areas are about 14\% too small.
 \item \code{snr} is the signal-to-noise ratio.
-\item \code{apex_scan_id} is the scan at \code{location}.
 \item \code{ms_spectrum} holds \code{mz} and \code{height}, so that
 \code{\link[measure:measure_correspondence]{measure::measure_correspondence()}} can compare ions by m/z.
 \item \code{polarity}, \code{record_level}, \code{source_id} and \code{source_sha256} describe

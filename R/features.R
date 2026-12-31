@@ -59,8 +59,11 @@
 #' @return A list with:
 #'   * `features`, a tibble with one row per feature, ordered by m/z:
 #'     * `run_id` is the injection, and `feature_id` is unique within it.
-#'     * `location`, `start` and `end` are the retention times of the peak and its
-#'       limits, and `width` is the time between the limits.
+#'     * `location` is the retention time at the center of the wavelet or filter
+#'       that fits the peak. The tallest point is usually within two scans of it,
+#'       but moves more from run to run. `scan_id` is the scan at `location`.
+#'     * `start` and `end` are the limits of the peak, and `width` is the time
+#'       between them.
 #'     * `mz` is the mean over the peak weighted by intensity. `mz_min` and
 #'       `mz_max` are the lowest and highest values around the top of the peak.
 #'     * `height` is the tallest point. If `"centwave"` assigns several points of one
@@ -68,7 +71,6 @@
 #'       between the limits. Neither has a baseline taken off. The limits from
 #'       `"matched_filter"` are narrow, so its areas are about 14% too small.
 #'     * `snr` is the signal-to-noise ratio.
-#'     * `apex_scan_id` is the scan at `location`.
 #'     * `ms_spectrum` holds `mz` and `height`, so that
 #'       [measure::measure_correspondence()] can compare ions by m/z.
 #'     * `polarity`, `record_level`, `source_id` and `source_sha256` describe
@@ -381,7 +383,7 @@ measure_ms_features <- function(
 .feature_table <- function(found, scans, stream, source) {
   value <- function(name) unname(found[, name])
   count <- nrow(found)
-  apex <- vapply(
+  nearest <- vapply(
     value("rt"),
     function(time) which.min(abs(scans$retention_time - time)),
     integer(1)
@@ -399,7 +401,7 @@ measure_ms_features <- function(
     height = value("maxo"),
     area = value("into"),
     snr = value("sn"),
-    apex_scan_id = scans$scan_id[apex],
+    scan_id = scans$scan_id[nearest],
     ms_spectrum = Map(
       function(mz, intensity) data.frame(mz = mz, intensity = intensity),
       value("mz"),

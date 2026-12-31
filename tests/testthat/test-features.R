@@ -75,8 +75,8 @@ test_that("each feature points back to its run", {
   expect_identical(unique(found$record_level), "ion_feature")
   expect_identical(unique(found$source_id), "file")
   expect_identical(unique(found$source_sha256), strrep("a", 64))
-  apex <- match(found$apex_scan_id, x$scans$scan_id)
-  expect_equal(x$scans$retention_time[apex], found$location)
+  center <- match(found$scan_id, x$scans$scan_id)
+  expect_equal(x$scans$retention_time[center], found$location)
   expect_identical(
     found$ms_spectrum[[2]],
     data.frame(mz = found$mz[[2]], intensity = found$height[[2]])
