@@ -16,4 +16,7 @@
   each reader on measured files.
 * `measure_ms_ions()` calculates the m/z and isotope pattern of an adduct from a
   formula. The result works as the targets of `measure::measure_ms_targets()`.
+* `measure_ms_match()` compares fragment spectra with a library by cosine,
+  modified cosine or neutral-loss score. It returns every candidate with the
+  paired peaks behind its score.
 * The package registers with measure as the mass spectrometry pack.

@@ -16,6 +16,7 @@ articles:
   contents:
   - articles/read-runs
   - articles/find-ions
+  - articles/match-spectra
 
 reference:
 - title: Read runs
@@ -25,7 +26,8 @@ reference:
   - measure_ms_collect
   - measure_ms_extract
   - measure_ms_chromatograms
-- title: Interpret ions
-  desc: Calculate the ions to look for
+- title: Interpret ions and fragments
+  desc: Calculate the ions to look for and compare fragments with a library
   contents:
   - measure_ms_ions
+  - measure_ms_match

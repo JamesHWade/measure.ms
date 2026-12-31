@@ -3,7 +3,8 @@
 These scripts compare measure.ms with software that shares none of its code. Run
 the file checks after changing how a file is opened or loaded, or after a new
 release of mzR or ncdf4. Run the [ion checks](#ion-masses-and-isotope-patterns)
-after changing `measure_ms_ions()` or after a new release of enviPat.
+after changing `measure_ms_ions()` or after a new release of enviPat, and the
+[score checks](#library-scores) after changing `measure_ms_match()`.
 
 ## Files
 
@@ -95,3 +96,38 @@ limit:
 - Adding up enviPat's separate peaks lost up to 0.1% of the largest peak for
   insulin, because it drops small ones. `measure_ms_ions()` now calculates
   combined peaks directly and drops nothing that matters.
+
+## Library scores
+
+`spectra_compare.R` takes 120 measured fragment spectra, scores every pair with
+`measure_ms_match()` and with [matchms](https://matchms.readthedocs.io), and
+compares all the scores. It needs uv, which installs about 650 MB for matchms the
+first time.
+
+```sh
+Rscript tools/qualification/spectra_compare.R PestMix1_DDA.mzML
+```
+
+The largest difference on 2026-12-31 was 1e-15, against a limit of 1e-9, with
+matchms 1.0.0 and clue 0.3.69. The number of paired peaks was the same for every pair.
+
+| Score | Pairs that share peaks, tolerance 0.005 | Tolerance 0.05 |
+|---|---|---|
+| Cosine | 2,878 of 14,400 | 5,068 |
+| Modified cosine | 5,448 of 14,400 | 9,650 |
+| Neutral loss | 3,788 of 14,400 | 8,040 |
+
+`PestMix1_DDA.mzML` is a measured pesticide mixture from the Bioconductor package
+MsDataHub. Its SHA-256 is
+`880678820f34af2b7b7af6c0879e0c196cb1ed658da04b50ea1c141cbc67b713`.
+
+### Why measure.ms has its own scores
+
+- **matchms** has the definitions we want, but needs Python and about 650 MB of
+  packages. measure.ms uses it as the check instead.
+- **MsCoreUtils** pairs each peak only with its nearest neighbor. When several
+  peaks lie within the tolerance, that can miss the best pairing. In a trial on
+  this run, its cosine was as much as 0.43 below the matchms score.
+
+The scores here consider every pair within the tolerance and choose the best set
+with `clue::solve_LSAP()`.

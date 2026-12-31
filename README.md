@@ -10,7 +10,8 @@ reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:
 - ANDI-MS in NetCDF-4 form
 - any of these when the run is too large to load
 
-It also calculates the ions to look for from a formula.
+It also calculates the ions to look for from a formula, and compares fragment
+spectra with a library.
 
 ## Installation
 
@@ -91,13 +92,23 @@ compounds <- data.frame(candidate_id = "caffeine", formula = "C8H10N4O2")
 measure_ms_ions(compounds, c("[M+H]+", "[M+Na]+"), isotopes = "combined")
 ```
 
+## Compare fragment spectra with a library
+
+`measure_ms_match()` scores each fragment scan against reference spectra and
+returns every candidate with the peaks behind its score. The
+[guide](https://jameshwade.github.io/measure.ms/articles/match-spectra.html)
+compares a measured spectrum with two isomers.
+
+```r
+result <- measure_ms_match(ms2, library, "cosine", tolerance = 0.01)
+result$candidates
+```
+
 ## What comes next
 
 - Peak picking in profile scans, feature detection without a target list, and
   retention alignment
   ([#336](https://github.com/JamesHWade/measure/issues/336))
-- Comparison of fragment spectra with a library
-  ([#337](https://github.com/JamesHWade/measure/issues/337))
 
 The [package boundary](https://github.com/JamesHWade/measure/blob/main/inst/specs/ms-backend-boundary-v1.md)
 records which package owns each task.
