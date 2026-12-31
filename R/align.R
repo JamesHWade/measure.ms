@@ -88,11 +88,10 @@
 #' )
 #' lines(aligned$pairs$location, aligned$pairs$shift, col = "red")
 #'
-#' # Track the ions by their aligned times.
+#' # Track the ions. The aligned times in `predicted_location` are compared.
 #' tracked <- measure::measure_correspondence(
 #'   transform(
 #'     aligned$features,
-#'     location = predicted_location,
 #'     ms_spectrum = I(lapply(mz, function(mz) data.frame(mz = mz, intensity = 1)))
 #'   ),
 #'   rt_sigma = 1,

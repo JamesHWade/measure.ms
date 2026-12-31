@@ -264,11 +264,7 @@ test_that("alignment lets correspondence tell drifting isomers apart", {
     tolerance = 0.005,
     max_shift = 20
   )$features
-  track <- function(times) {
-    x <- aligned
-    x$location <- times
-    # measure compares this column instead of `location` when it is present.
-    x$predicted_location <- NULL
+  track <- function(x) {
     x$ms_spectrum <- lapply(x$mz, function(mz) {
       data.frame(mz = mz, intensity = 1)
     })
@@ -291,9 +287,9 @@ test_that("alignment lets correspondence tell drifting isomers apart", {
       logical(1)
     ))
   }
-  expect_identical(right(track(aligned$predicted_location)), 80L)
+  expect_identical(right(track(aligned)), 80L)
   # Without alignment, the first isomer of run b sits on the second of run a.
-  wrong <- members(track(aligned$location))
+  wrong <- members(track(transform(aligned, predicted_location = NULL)))
   expect_true(any(vapply(
     wrong,
     setequal,
