@@ -25,5 +25,8 @@
   list of targets, through the centWave and matched filter methods of xcms. The
   result works as the observations of `measure::measure_correspondence()`.
 * `measure_ms_align()` corrects the drift in retention time between runs. It
-  stops if two runs have no more in common than chance would give.
+  stops if two runs have no more in common than chance would give. The guide
+  [Find ions without a target
+  list](https://jameshwade.github.io/measure.ms/articles/find-features.html)
+  uses both on measured runs.
 * The package registers with measure as the mass spectrometry pack.
