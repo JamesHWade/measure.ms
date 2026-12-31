@@ -26,7 +26,6 @@
     n_instruments = 1L,
     n_precursors = integer(n),
     has_collision_energy = logical(n),
-    has_representation = rep(TRUE, n),
     has_time = rep(TRUE, n),
     numpress = FALSE
   )
