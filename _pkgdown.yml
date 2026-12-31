@@ -17,3 +17,4 @@ reference:
   - measure_ms_open
   - measure_ms_collect
   - measure_ms_extract
+  - measure_ms_chromatograms

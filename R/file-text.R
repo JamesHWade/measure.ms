@@ -149,10 +149,11 @@
       "<referenceableParamGroup",
       "</referenceableParamGroup",
       "MS:1000016",
+      "chromatogram\"",
       units,
       numpress
     ),
-    elements = c(units, numpress)
+    elements = c("<chromatogram", "chromatogram\"", units, numpress)
   )
   scans <- .is_start_tag(found[["<spectrum"]])
   chromatograms <- .is_start_tag(found[["<chromatogram"]])
@@ -195,6 +196,7 @@
     has_collision_energy = .count_by_scan(energy, scans) > 0L,
     n_precursors = .count_by_scan(precursors, scans),
     n_selected_ions = .count_by_scan(selected_ions, scans),
+    chromatograms = .chromatogram_declarations(found, chromatograms, units),
     units = declared_units,
     numpress = any(
       .xml_attribute(
@@ -226,6 +228,56 @@
     .xml_attribute(tags$element, "ref") %in%
       .xml_attribute(tags$element[holders], "id")
   sort(c(position[!inside], tags$position[holds_term]))
+}
+
+# Read what each <chromatogram> says about itself. `starts` holds the position
+# of each one, in file order.
+.chromatogram_declarations <- function(found, starts, units) {
+  first_in_each <- function(hits, attribute) {
+    owner <- findInterval(hits$position, starts)
+    value <- .xml_attribute(hits$element, attribute)
+    value[match(seq_along(starts), owner)]
+  }
+  # The type is a term such as "selected reaction monitoring chromatogram".
+  types <- found[["chromatogram\""]]
+  types <- types[startsWith(types$element, "<cvParam"), ]
+  tags <- found[["<chromatogram"]]
+  tags <- tags[tags$position %in% starts, ]
+  energy <- found[[units[["collision_energy"]]]]
+  data.frame(
+    point_count = as.integer(.xml_attribute(
+      tags$element,
+      "defaultArrayLength"
+    )),
+    type = first_in_each(types, "name"),
+    time_unit = .unit_code(
+      first_in_each(found[[units[["time_array"]]]], "unitAccession"),
+      first_in_each(found[[units[["time_array"]]]], "unitName")
+    ),
+    intensity_unit = .unit_code(
+      first_in_each(found[[units[["intensity"]]]], "unitAccession"),
+      first_in_each(found[[units[["intensity"]]]], "unitName")
+    ),
+    has_collision_energy = !is.na(first_in_each(energy, "accession")),
+    collision_energy_unit = .unit_code(
+      first_in_each(energy, "unitAccession"),
+      first_in_each(energy, "unitName")
+    )
+  )
+}
+
+# Use measure's codes for common units and the file's own name for the rest.
+.unit_code <- function(accession, name) {
+  codes <- c(
+    "UO:0000010" = "s",
+    "UO:0000028" = "ms",
+    "UO:0000031" = "min",
+    "UO:0000032" = "h",
+    "UO:0000266" = "eV",
+    "MS:1000131" = "counts"
+  )
+  known <- unname(codes[accession])
+  ifelse(is.na(known), name, known)
 }
 
 .read_mzxml_declarations <- function(path) {

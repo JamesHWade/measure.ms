@@ -71,7 +71,47 @@
   if (is.null(unit) || nrow(unit) != 1L || is.na(unit$accession)) {
     return("unspecified")
   }
-  if (identical(unit$accession, "UO:0000266")) "eV" else unit$name
+  .unit_code(unit$accession, unit$name)
+}
+
+.mzr_chromatograms <- function(header, declared) {
+  stated <- declared$chromatograms
+  if (is.null(header)) {
+    header <- data.frame(
+      chromatogramId = character(),
+      polarity = integer(),
+      precursorIsolationWindowTargetMZ = double(),
+      productIsolationWindowTargetMZ = double(),
+      precursorCollisionEnergy = double()
+    )
+    stated <- list(
+      type = character(),
+      time_unit = character(),
+      intensity_unit = character(),
+      point_count = integer(),
+      has_collision_energy = logical(),
+      collision_energy_unit = character()
+    )
+  }
+  energy <- as.double(header$precursorCollisionEnergy)
+  energy[!stated$has_collision_energy] <- NA_real_
+  energy_unit <- stated$collision_energy_unit
+  energy_unit[!is.na(energy) & is.na(energy_unit)] <- "unspecified"
+  tibble::tibble(
+    chromatogram_index = seq_len(nrow(header)),
+    chromatogram_id = as.character(header$chromatogramId),
+    type = stated$type,
+    polarity = c("negative", "positive")[match(header$polarity, 0:1)],
+    precursor_mz = as.double(
+      .zero_to_na(header$precursorIsolationWindowTargetMZ)
+    ),
+    product_mz = as.double(.zero_to_na(header$productIsolationWindowTargetMZ)),
+    collision_energy = energy,
+    collision_energy_unit = energy_unit,
+    time_unit = stated$time_unit,
+    intensity_unit = stated$intensity_unit,
+    point_count = stated$point_count
+  )
 }
 
 .mzr_instrument <- function(info, declared) {

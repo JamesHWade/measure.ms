@@ -74,7 +74,7 @@ measure_ms_collect <- function(
   .check_run(run)
   rows <- .select_scans(run, scans)
   chosen <- run$scans[rows, ]
-  .check_point_budget(chosen, max_points)
+  .check_point_budget(chosen$point_count, max_points)
 
   spectra <- .with_mzr(run$path, function(file) {
     .read_spectra(file, run, rows)
@@ -128,27 +128,40 @@ measure_ms_collect <- function(
 # Return row numbers in file order.
 .select_scans <- function(run, scans, call = rlang::caller_env()) {
   if (nrow(run$scans) == 0L) {
-    cli::cli_abort("The run has no spectra.", call = call)
-  }
-  if (is.null(scans)) {
-    return(seq_len(nrow(run$scans)))
-  }
-  rows <- match(scans, run$scans$scan_index)
-  if (!is.numeric(scans) || length(scans) == 0L || anyNA(rows)) {
     cli::cli_abort(
-      "{.arg scans} must contain values from {.code run$scans$scan_index}.",
+      c(
+        "The run has no spectra.",
+        i = if (nrow(run$chromatograms) > 0L) {
+          "It has chromatograms, which {.fn measure_ms_chromatograms} loads."
+        }
+      ),
+      call = call
+    )
+  }
+  .select_rows(scans, run$scans$scan_index, "scans", "scan_index", call)
+}
+
+.select_rows <- function(chosen, index, arg, column, call) {
+  if (is.null(chosen)) {
+    return(seq_along(index))
+  }
+  rows <- match(chosen, index)
+  if (!is.numeric(chosen) || length(chosen) == 0L || anyNA(rows)) {
+    cli::cli_abort(
+      "{.arg {arg}} must contain values from {.code run${arg}${column}}.",
       call = call
     )
   }
   if (anyDuplicated(rows)) {
-    cli::cli_abort("{.arg scans} must not repeat a scan.", call = call)
+    cli::cli_abort("{.arg {arg}} must not repeat a value.", call = call)
   }
   sort(rows)
 }
 
 .check_point_budget <- function(
-  scans,
+  point_count,
   max_points,
+  arg = "scans",
   call = rlang::caller_env()
 ) {
   if (
@@ -156,12 +169,12 @@ measure_ms_collect <- function(
   ) {
     cli::cli_abort("{.arg max_points} must be one number.", call = call)
   }
-  total <- sum(as.double(scans$point_count))
+  total <- sum(as.double(point_count))
   if (total > max_points) {
     cli::cli_abort(
       c(
-        "The selected scans hold {format(total, big.mark = ',')} points, more than {.arg max_points} allows.",
-        i = "Choose fewer {.arg scans} or raise {.arg max_points}."
+        "The selected {arg} hold {format(total, big.mark = ',')} points, more than {.arg max_points} allows.",
+        i = "Choose fewer {.arg {arg}} or raise {.arg max_points}."
       ),
       call = call
     )
@@ -254,7 +267,7 @@ measure_ms_collect <- function(
   if (is.null(unit) || nrow(unit) != 1L || is.na(unit$accession)) {
     return(NA_character_)
   }
-  if (identical(unit$accession, "MS:1000131")) "counts" else unit$name
+  .unit_code(unit$accession, unit$name)
 }
 
 .ms_metadata <- function(run, scan_id, stream_id) {

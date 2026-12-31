@@ -91,7 +91,33 @@ compare_file <- function(file) {
       )
     }
   }
-  out
+  c(out, compare_chromatograms(run, read_table(file, "chromatograms")))
+}
+
+compare_chromatograms <- function(run, theirs) {
+  mine <- run$chromatograms
+  out <- c(chromatogram_rows = abs(nrow(mine) - nrow(theirs)))
+  if (nrow(mine) == 0L || out > 0L) {
+    return(out)
+  }
+  units <- c(second = "s", minute = "min")
+  curves <- measure.ms::measure_ms_chromatograms(run, "s", "i", "f")$curves
+  c(
+    out,
+    chromatogram_id = differs(mine$chromatogram_id, theirs$id),
+    time_unit = differs(mine$time_unit, unname(units[theirs$time_unit])),
+    chromatogram_count = differs(mine$point_count, theirs$point_count),
+    q1 = differs(mine$precursor_mz, theirs$q1, 1e-12),
+    q3 = differs(mine$product_mz, theirs$q3, 1e-12),
+    chromatogram_time = sum(
+      vapply(curves$.measures, function(p) sha(p$location), "") !=
+        theirs$time_sha256
+    ),
+    chromatogram_intensity = sum(
+      vapply(curves$.measures, function(p) sha(p$value), "") !=
+        theirs$intensity_sha256
+    )
+  )
 }
 
 results <- lapply(files, compare_file)

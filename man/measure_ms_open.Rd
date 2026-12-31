@@ -23,6 +23,11 @@ are \code{scan_index}, \code{scan_id}, \code{ms_level}, \code{polarity}, \code{s
 \code{retention_time} in seconds, and \code{point_count}.
 \item \code{precursors}: a tibble with the first precursor of each fragment
 spectrum, in the layout used by \code{\link[measure:measure_ms_metadata]{measure::measure_ms_metadata()}}.
+\item \code{chromatograms}: a tibble with one row per stored chromatogram, such as
+an SRM transition. Its columns are \code{chromatogram_index},
+\code{chromatogram_id}, \code{type}, \code{polarity}, \code{precursor_mz}, \code{product_mz},
+\code{collision_energy}, \code{collision_energy_unit}, \code{time_unit},
+\code{intensity_unit} and \code{point_count}.
 \item \code{format}, \code{path} and \code{sha256}: the file that was read.
 }
 }
@@ -63,5 +68,6 @@ run$scans
 \dontshow{\}) # examplesIf}
 }
 \seealso{
-\code{\link[=measure_ms_collect]{measure_ms_collect()}} to load scans into a measure acquisition.
+\code{\link[=measure_ms_collect]{measure_ms_collect()}} to load scans into a measure acquisition,
+and \code{\link[=measure_ms_chromatograms]{measure_ms_chromatograms()}} to load stored chromatograms.
 }

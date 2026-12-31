@@ -38,9 +38,15 @@
 #'     `retention_time` in seconds, and `point_count`.
 #'   * `precursors`: a tibble with the first precursor of each fragment
 #'     spectrum, in the layout used by [measure::measure_ms_metadata()].
+#'   * `chromatograms`: a tibble with one row per stored chromatogram, such as
+#'     an SRM transition. Its columns are `chromatogram_index`,
+#'     `chromatogram_id`, `type`, `polarity`, `precursor_mz`, `product_mz`,
+#'     `collision_energy`, `collision_energy_unit`, `time_unit`,
+#'     `intensity_unit` and `point_count`.
 #'   * `format`, `path` and `sha256`: the file that was read.
 #'
-#' @seealso [measure_ms_collect()] to load scans into a measure acquisition.
+#' @seealso [measure_ms_collect()] to load scans into a measure acquisition,
+#'   and [measure_ms_chromatograms()] to load stored chromatograms.
 #' @examplesIf requireNamespace("mzR", quietly = TRUE)
 #' path <- system.file("extdata", "numpress.mzML", package = "measure.ms")
 #' run <- measure_ms_open(path)
@@ -64,17 +70,19 @@ measure_ms_open <- function(path, polarity = NULL, spectrum_type = NULL) {
   read <- .with_mzr(path, function(file) {
     list(
       header = if (length(file) > 0L) mzR::header(file),
+      # nChrom() crashes R on an mzXML file, which has no chromatograms.
+      chromatograms = if (declared$n_chromatograms > 0L) {
+        mzR::chromatogramHeader(file)
+      },
       instrument = mzR::instrumentInfo(file)
     )
   })
-  n_read <- if (is.null(read$header)) 0L else nrow(read$header)
-  if (n_read != declared$n_scans) {
-    cli::cli_abort(c(
-      "The scan index does not match the file.",
-      x = "The file contains {declared$n_scans} spectr{?um/a}, but mzR found {n_read}.",
-      i = "The file may be cut short or have a damaged index."
-    ))
-  }
+  .check_count(read$header, declared$n_scans, "spectr{?um/a}")
+  .check_count(
+    read$chromatograms,
+    declared$n_chromatograms,
+    "chromatogram{?s}"
+  )
 
   scans <- .mzr_scans(read$header, declared)
   for (field in names(supplied)) {
@@ -94,12 +102,31 @@ measure_ms_open <- function(path, polarity = NULL, spectrum_type = NULL) {
       backend = paste("mzR", utils::packageVersion("mzR")),
       scans = scans,
       precursors = .mzr_precursors(read$header, declared),
+      chromatograms = .mzr_chromatograms(read$chromatograms, declared),
       instrument = .mzr_instrument(read$instrument, declared),
       declared = declared,
       supplied = supplied
     ),
     class = "measure_ms_run"
   )
+}
+
+.check_count <- function(header, expected, noun, call = rlang::caller_env()) {
+  found <- if (is.null(header)) 0L else nrow(header)
+  if (found != expected) {
+    cli::cli_abort(
+      c(
+        "The index does not match the file.",
+        x = paste0(
+          "The file contains {expected} ",
+          noun,
+          ", but mzR found {found}."
+        ),
+        i = "The file may be cut short or have a damaged index."
+      ),
+      call = call
+    )
+  }
 }
 
 #' @export
