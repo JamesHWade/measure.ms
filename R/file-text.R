@@ -137,6 +137,8 @@
   )
   # Prefixes of MS:1002312 to MS:1002314 and MS:1002746 to MS:1002748.
   numpress <- c("MS:100231", "MS:100274")
+  # The end of a name such as "selected reaction monitoring chromatogram".
+  chromatogram_types <- c("chromatogram\"", "chromatogram'")
   found <- .find_in_file(
     path,
     c(
@@ -149,11 +151,11 @@
       "<referenceableParamGroup",
       "</referenceableParamGroup",
       "MS:1000016",
-      "chromatogram\"",
+      chromatogram_types,
       units,
       numpress
     ),
-    elements = c("<chromatogram", "chromatogram\"", units, numpress)
+    elements = c("<chromatogram", chromatogram_types, units, numpress)
   )
   scans <- .is_start_tag(found[["<spectrum"]])
   chromatograms <- .is_start_tag(found[["<chromatogram"]])
@@ -196,7 +198,12 @@
     has_collision_energy = .count_by_scan(energy, scans) > 0L,
     n_precursors = .count_by_scan(precursors, scans),
     n_selected_ions = .count_by_scan(selected_ions, scans),
-    chromatograms = .chromatogram_declarations(found, chromatograms, units),
+    chromatograms = .chromatogram_declarations(
+      found,
+      chromatograms,
+      units,
+      types = do.call(rbind, found[chromatogram_types])
+    ),
     units = declared_units,
     numpress = any(
       .xml_attribute(
@@ -232,15 +239,14 @@
 
 # Read what each <chromatogram> says about itself. `starts` holds the position
 # of each one, in file order.
-.chromatogram_declarations <- function(found, starts, units) {
+.chromatogram_declarations <- function(found, starts, units, types) {
   first_in_each <- function(hits, attribute) {
     owner <- findInterval(hits$position, starts)
     value <- .xml_attribute(hits$element, attribute)
     value[match(seq_along(starts), owner)]
   }
-  # The type is a term such as "selected reaction monitoring chromatogram".
-  types <- found[["chromatogram\""]]
   types <- types[startsWith(types$element, "<cvParam"), ]
+  types <- types[order(types$position), ]
   tags <- found[["<chromatogram"]]
   tags <- tags[tags$position %in% starts, ]
   energy <- found[[units[["collision_energy"]]]]

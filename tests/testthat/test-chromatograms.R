@@ -140,3 +140,17 @@ test_that("the selection and point limit are checked first", {
   expect_error(load_chromatograms(run, chromatograms = 4), "chromatogram_index")
   expect_error(load_chromatograms(run, chromatograms = c(1, 1)), "repeat")
 })
+
+test_that("a file may quote its attributes either way", {
+  skip_without_mzr()
+  original <- test_path("fixtures", "zlib.mzML")
+  text <- readChar(original, file.size(original), useBytes = TRUE)
+  path <- withr::local_tempfile(fileext = ".mzML")
+  writeChar(chartr("\"", "'", text), path, eos = NULL, useBytes = TRUE)
+
+  double <- measure_ms_open(original)
+  single <- measure_ms_open(path)
+  expect_false(anyNA(double$chromatograms$type))
+  expect_equal(single$chromatograms, double$chromatograms)
+  expect_equal(single$scans, double$scans)
+})
