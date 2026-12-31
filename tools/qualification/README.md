@@ -5,7 +5,9 @@ the file checks after changing how a file is opened or loaded, or after a new
 release of mzR or ncdf4. Run the [ion checks](#ion-masses-and-isotope-patterns)
 after changing `measure_ms_ions()` or after a new release of enviPat, and the
 [score checks](#library-scores) after changing `measure_ms_match()`. Run the
-[centroid checks](#centroids) after changing `measure_ms_centroid()`.
+[centroid checks](#centroids) after changing `measure_ms_centroid()`, and the
+[feature checks](#features) after changing `measure_ms_features()` or after a new
+release of xcms.
 
 ## Files
 
@@ -181,3 +183,112 @@ compared on simulated peaks and on serine in both runs:
 | Weighted by height | 0.9 to 1.4 ppm | 1.8 to 2.2 ppm |
 | Fitted parabola | 0.4 to 0.8 ppm | 1.5 to 2.0 ppm |
 | `MsCoreUtils::refineCentroids(k = 2)` | 1.9 to 12 ppm | 5.3 to 6.3 ppm |
+
+## Features
+
+### LC-MS with centWave
+
+`features_compare.R` looks for peaks in two measured runs of the same sample, with
+`measure_ms_features()` and with OpenMS. OpenMS links centroids from scan to scan
+and splits each trace where the smoothed signal dips, so it uses no wavelets. Both
+programs get the same centroids. The script needs uv.
+
+```sh
+Rscript tools/qualification/features_compare.R pool1.mzML pool3.mzML 2 10 2000
+```
+
+The rules for which peaks count, and the limit of 80% in each direction, were set
+on two serum runs. The script then ran unchanged on two pesticide runs that had not
+been used for anything here. They are the same mixture, acquired in two ways.
+Results on 2026-12-31 with xcms 4.12.0 and pyOpenMS 3.5.0:
+
+| Run | Our features | Found in both runs | Of those, in OpenMS | OpenMS peaks | Found in both runs | Of those, in ours |
+|---|---|---|---|---|---|---|
+| **New data** | | | | | | |
+| `PestMix1_DDA.mzML` | 119 | 115 | 100% | 118 | 118 | 100% |
+| `PestMix1_SWATH.mzML` | 93 | 93 | 100% | 95 | 94 | 96.8% |
+| **Used to set the rules** | | | | | | |
+| `POS_1` | 170 | 146 | 90.4% | 146 | 131 | 84.7% |
+| `POS_3` | 161 | 145 | 91.0% | 126 | 114 | 86.8% |
+
+All four are measured runs from MsDataHub. The serum runs are the ones in the
+centroid check. The pesticide runs used peak widths of 3 to 30 s, as in the xcms
+tutorial for these files, and a height of 100 counts. A first try with 2,000 counts,
+the value for serum, left no repeating OpenMS peaks to compare. The tallest peak in
+these runs has 8,000 counts.
+
+For serum, the plan had been to ask for 90% of all OpenMS peaks, but only 63%
+matched. Many of the rest were long stretches of background from ions such as m/z
+124.0866, or slopes that end at the edge of a trace. That is why the rules leave such
+peaks out.
+
+The serum peaks we miss are mostly weak or lie on a strong background. The largest is at
+163 s on m/z 124.0866. It has 25,000 counts, but the same ion reaches 200,000
+elsewhere in the run. Lowering `min_snr` from 10 to 1 doesn't bring it back.
+
+Weak features repeat less often. In `POS_1`, 91% of features with at least 3,000 counts
+appear in the other run, 79% with at least 1,000 and 47% with at least 100. If the
+times are shifted by 80 s, about 1% match by chance.
+
+Shuffling the scans of a run destroys its real peaks. centWave still returned 91
+features instead of 480, because a few tall points can land next to each other.
+
+Simulated runs have a known answer. In four runs with 200 noise points per scan,
+centWave found all 240 separate ions between 300 and 100,000 counts and added none
+of its own. Half of the areas were at least 1.6% low, and 90% were between 3.5% low
+and 0.3% high. When two peaks of one ion were 1.3 or 1.7 times their half-height width
+apart, it found 70 of 80.
+
+The time of a feature is the center of the best wavelet, as in xcms. In the serum runs,
+only 34% to 37% of these times are those of the tallest point, and 87% to 92% are within
+two scans of it. The center is the better estimate. In three simulated runs with a scan
+every 0.5 s, its median error was 0.11 s for ions below 2,000 counts, against 0.26 s for
+the tallest point. Above 10,000 counts, the two were about equal.
+
+### GC-MS with matched filtering
+
+`gc_compare.R` compares matched filtering with
+[PyMassSpec](https://pymassspec.readthedocs.io), which looks for moments when
+several ions reach a maximum together. It needs uv.
+
+```sh
+Rscript tools/qualification/gc_compare.R a0806_077.cdf 5 10000
+```
+
+| Run | Peak width | PyMassSpec peaks with three rising ions | Found | Rising ions found |
+|---|---|---|---|---|
+| **New data** | | | | |
+| `MM-10.0_1_no_processing.cdf` | 2.5 s | 112 | 99.1% | 99.5% of 1,507 |
+| **Used to choose the default** | | | | |
+| `a0806_077.cdf` | 5 s | 86 | 97.7% | 97.5% of 1,073 |
+| `gc01_0812_066.cdf` | 5 s | 109 | 98.2% | 99.2% of 1,486 |
+
+An ion is rising if it reaches three times its median within 15 seconds. The limit
+of 90% was set before the first comparison, which failed with 67% and 66%. The cause
+was the signal-to-noise ratio in xcms. For matched filtering it divides by the average
+signal in an m/z slice, and that average includes the peaks. At the xcms default of
+10, tall peaks of m/z 73 hid clear ones that were 20 times smaller. So
+`measure_ms_features()` sets no limit on the ratio for this method and leaves the
+choice to `min_height`. It also lifts the xcms limit of five peaks per slice. The
+third run was first used after that change.
+
+### A fault in xcms
+
+In xcms 4.12.0, the ion trace behind centWave can include the first point of the next
+scan. This happens when the last point of a scan and the first point of the next
+belong to the same ion. A simulated run of one ion with a height of 5,020 came back as
+9,739. `measure_ms_features()` avoids this by ending every scan with a zero above the
+highest m/z. The runs above gave the same features with and without the zeros.
+
+### Why xcms
+
+| Option | Decision |
+|---|---|
+| `centWave` | Used for accurate-mass runs. |
+| `matchedFilter` | Used for low-resolution runs. |
+| A detector written for this package | Not written. Peaks from centWave repeat between runs about as often as those from OpenMS, and a new method would need the same checks from the start. |
+| `obiwarp` and peak groups | These correct retention times, so they belong to alignment. |
+
+xcms brings about 150 packages, so it is only suggested. measure.ms calls the
+functions that take plain vectors and doesn't use the xcms classes. xcms is under the
+GPL, and no part of it is copied here.

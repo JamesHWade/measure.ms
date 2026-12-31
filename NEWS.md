@@ -21,4 +21,7 @@
   paired peaks behind its score.
 * `measure_ms_centroid()` turns profile spectra into centroids and leaves the
   original as it was. Each centroid points back to a profile point.
+* `measure_ms_features()` finds the ions that rise and fall over a run without a
+  list of targets, through the centWave and matched filter methods of xcms. The
+  result works as the observations of `measure::measure_correspondence()`.
 * The package registers with measure as the mass spectrometry pack.
