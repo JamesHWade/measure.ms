@@ -1,3 +1,8 @@
 # measure.ms 0.0.0.9000
 
+* `measure_ms_open()` lists the scans of an mzML or mzXML file without loading
+  the spectra, including files with MS-Numpress compression. You can supply a
+  polarity or spectrum type for scans that leave it out.
+* `measure_ms_collect()` loads chosen scans into a measure acquisition and
+  records what mzR leaves out.
 * The package registers with measure as the mass spectrometry pack.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<mzXML xmlns="http://sashimi.sourceforge.net/schema_revision/mzXML_3.2">
+<msRun scanCount="7" startTime="PT30S" endTime="PT36S">
+<parentFile fileName="synthetic.raw" fileType="RAWData" fileSha1="0000000000000000000000000000000000000000"/>
+<msInstrument><msManufacturer category="msManufacturer" value="Synthetic"/><msModel category="msModel" value="Synthetic"/><msIonisation category="msIonisation" value="electrospray ionization"/><msMassAnalyzer category="msMassAnalyzer" value="time-of-flight"/><msDetector category="msDetector" value="electron multiplier"/><software type="acquisition" name="make_fixtures.py" version="1"/></msInstrument>
+<dataProcessing><software type="conversion" name="make_fixtures.py" version="1"/></dataProcessing>
+<scan num="1" msLevel="1" peaksCount="3" retentionTime="PT30S" polarity="+" centroided="1"><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0">QsgAAEEgAABCyAUfQaAAAEN6gABDlgAA</peaks></scan>
+<scan num="2" msLevel="1" peaksCount="0" retentionTime="PT30.6S" polarity="+" centroided="1"><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0"></peaks></scan>
+<scan num="3" msLevel="2" peaksCount="2" retentionTime="PT31.2S" polarity="+" centroided="1" collisionEnergy="25"><precursorMz precursorIntensity="300" precursorScanNum="1" precursorCharge="1" activationMethod="HCD">250.5</precursorMz><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0">QqAZmkIgAABC8IAAQyAAAA==</peaks></scan>
+<scan num="5" msLevel="1" peaksCount="2" retentionTime="PT31.8S" polarity="-" centroided="1"><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0">QscAAEDgAABDR0AAQowAAA==</peaks></scan>
+<scan num="6" msLevel="1" peaksCount="3" retentionTime="PT32.4S" polarity="+" centroided="0"><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0">Q3pmZkJIAABDeoAAQsgAAEN6mZpCSAAA</peaks></scan>
+<scan num="7" msLevel="1" peaksCount="1" retentionTime="PT33S"><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0">QxYAAEFwAAA=</peaks></scan>
+<scan num="9" msLevel="1" peaksCount="2" retentionTime="PT36S" polarity="+" centroided="1"><peaks precision="32" byteOrder="network" contentType="m/z-int" compressionType="none" compressedLen="0">QsgAAEFAAABDeoAARBYAAA==</peaks></scan>
+</msRun>
+</mzXML>

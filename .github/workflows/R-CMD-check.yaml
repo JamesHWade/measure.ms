@@ -17,16 +17,31 @@ jobs:
     name: ${{ matrix.config.os }} (${{ matrix.config.r }})
     strategy:
       fail-fast: false
+      # The middle layers of a stack are checked on one platform. The lowest open
+      # layer, the top layer and everything else are checked on all of them.
       matrix:
-        config:
-          - {os: macos-latest,   r: 'release'}
-          - {os: windows-latest, r: 'release'}
-          - {os: ubuntu-latest,  r: 'release'}
-          - {os: ubuntu-latest,  r: 'devel', http-user-agent: 'release'}
-          - {os: ubuntu-latest,  r: '4.5.0'}
+        config: >-
+          ${{ fromJSON((
+            github.event_name != 'pull_request' ||
+            !github.event.pull_request.stack.size ||
+            !github.event.pull_request.stack.position ||
+            !github.event.pull_request.stack.base.ref ||
+            github.event.pull_request.stack.base.ref == github.event.pull_request.base.ref ||
+            github.event.pull_request.stack.position == github.event.pull_request.stack.size
+          ) && '[
+            {"os": "macos-latest", "r": "release"},
+            {"os": "windows-latest", "r": "release"},
+            {"os": "ubuntu-latest", "r": "release"},
+            {"os": "ubuntu-latest", "r": "devel", "http-user-agent": "release"},
+            {"os": "ubuntu-latest", "r": "4.5.0"}
+          ]' || '[
+            {"os": "ubuntu-latest", "r": "release"}
+          ]') }}
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Fail instead of skipping when the mzR backend is missing.
+      MEASURE_MS_REQUIRE_MZR: true
     steps:
       - uses: actions/checkout@v7
       - uses: r-lib/actions/setup-pandoc@v2

@@ -17,9 +17,16 @@ BugReports: https://github.com/JamesHWade/measure.ms/issues
 Depends:
     R (>= 4.5.0)
 Imports:
-    measure (>= 0.0.1.9004)
+    cli,
+    digest,
+    measure (>= 0.0.1.9004),
+    rlang,
+    tibble
 Suggests:
-    testthat (>= 3.0.0)
+    mzR,
+    testthat (>= 3.0.0),
+    withr,
+    xml2
 Remotes:
     JamesHWade/measure
 Config/testthat/edition: 3

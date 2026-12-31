@@ -9,3 +9,10 @@ template:
 home:
   title: measure.ms
   description: Mass spectrometry extensions for the measure package
+
+reference:
+- title: Read runs
+  desc: Open mass spectrometry files and load the scans you need
+  contents:
+  - measure_ms_open
+  - measure_ms_collect
