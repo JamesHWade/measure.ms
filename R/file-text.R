@@ -273,7 +273,11 @@
   intensity <- .resolve_groups(found[[units[["intensity"]]]], found, group_tags)
   tags <- found[["<chromatogram"]]
   tags <- tags[tags$position %in% starts, ]
-  energy <- found[[units[["collision_energy"]]]]
+  energy <- .resolve_groups(
+    found[[units[["collision_energy"]]]],
+    found,
+    group_tags
+  )
   data.frame(
     point_count = as.integer(.xml_attribute(
       tags$element,
@@ -288,7 +292,7 @@
       first_in_each(intensity, "unitAccession"),
       first_in_each(intensity, "unitName")
     ),
-    has_collision_energy = !is.na(first_in_each(energy, "accession")),
+    collision_energy = as.double(first_in_each(energy, "value")),
     collision_energy_unit = .unit_code(
       first_in_each(energy, "unitAccession"),
       first_in_each(energy, "unitName")

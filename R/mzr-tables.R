@@ -81,20 +81,19 @@
       chromatogramId = character(),
       polarity = integer(),
       precursorIsolationWindowTargetMZ = double(),
-      productIsolationWindowTargetMZ = double(),
-      precursorCollisionEnergy = double()
+      productIsolationWindowTargetMZ = double()
     )
     stated <- list(
       type = character(),
       time_unit = character(),
       intensity_unit = character(),
       point_count = integer(),
-      has_collision_energy = logical(),
+      collision_energy = double(),
       collision_energy_unit = character()
     )
   }
-  energy <- as.double(header$precursorCollisionEnergy)
-  energy[!stated$has_collision_energy] <- NA_real_
+  # mzR misses an energy that is declared in a parameter group.
+  energy <- stated$collision_energy
   energy_unit <- stated$collision_energy_unit
   energy_unit[!is.na(energy) & is.na(energy_unit)] <- "unspecified"
   tibble::tibble(

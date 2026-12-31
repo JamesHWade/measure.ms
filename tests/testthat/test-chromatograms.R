@@ -105,7 +105,7 @@ test_that("each chromatogram keeps its own time unit", {
   expect_equal(x$curves$axis_unit, c("s", "min", "min"))
 })
 
-test_that("parameter groups can declare the type and units", {
+test_that("parameter groups can declare the type, units and energy", {
   skip_without_mzr()
   original <- system.file("extdata", "srm.mzML", package = "measure.ms")
   text <- readChar(original, file.size(original), useBytes = TRUE)
@@ -119,6 +119,7 @@ test_that("parameter groups can declare the type and units", {
   seconds <- gsub("minute", "second", sub("0000031", "0000010", minutes))
   type <- term("total ion current chromatogram")
   intensity <- term("intensity array")[[1L]]
+  energy <- term("collision energy")[[1L]]
   group <- function(id, ...) {
     sprintf(
       "<referenceableParamGroup id=\"%s\">%s</referenceableParamGroup>",
@@ -138,14 +139,16 @@ test_that("parameter groups can declare the type and units", {
   text <- refer(text, minutes, "seconds")
   text <- refer(refer(text, minutes, "minutes"), minutes, "minutes")
   text <- refer(text, intensity, "counts")
+  text <- refer(text, energy, "energy")
   text <- sub(
     "<softwareList",
     paste0(
-      "<referenceableParamGroupList count=\"4\">",
+      "<referenceableParamGroupList count=\"5\">",
       group("tic", type),
       group("seconds", seconds),
       group("minutes", minutes),
       group("counts", intensity),
+      group("energy", energy),
       "</referenceableParamGroupList><softwareList"
     ),
     text,
@@ -157,6 +160,7 @@ test_that("parameter groups can declare the type and units", {
   grouped <- measure_ms_open(path)
   plain <- measure_ms_open(original)
   expect_equal(grouped$chromatograms$time_unit, c("s", "min", "min"))
+  expect_equal(plain$chromatograms$collision_energy, c(NA, 20, 25))
   same <- setdiff(names(plain$chromatograms), "time_unit")
   expect_equal(grouped$chromatograms[same], plain$chromatograms[same])
   x <- load_chromatograms(grouped)
