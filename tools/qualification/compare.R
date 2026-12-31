@@ -104,3 +104,6 @@ for (i in seq_along(files)) {
     "\n"
   )
 }
+if (any(unlist(results) > 0)) {
+  quit(status = 1L)
+}

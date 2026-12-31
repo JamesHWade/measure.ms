@@ -48,3 +48,20 @@ written_intensity <- list(
   5,
   c(12, 600)
 )
+
+# A copy of a file in which each `old` text is replaced by `new`. Every `old`
+# must occur exactly once, so that a test can't pass on an unchanged file.
+rewrite_file <- function(path, old, new, env = parent.frame()) {
+  text <- readChar(path, file.size(path), useBytes = TRUE)
+  for (i in seq_along(old)) {
+    parts <- strsplit(text, old[[i]], fixed = TRUE)[[1L]]
+    stopifnot(length(parts) == 2L)
+    text <- paste(parts, collapse = new[[i]])
+  }
+  out <- withr::local_tempfile(
+    fileext = paste0(".", tools::file_ext(path)),
+    .local_envir = env
+  )
+  writeChar(text, out, eos = NULL, useBytes = TRUE)
+  out
+}

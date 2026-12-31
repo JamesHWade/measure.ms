@@ -151,3 +151,74 @@ test_that("open stops when mzR finds a different number of spectra", {
 
   expect_error(example_run("numpress.mzML"), "contains 9 spectra.*found 8")
 })
+
+collision_energy <- paste0(
+  "<cvParam cvRef=\"MS\" accession=\"MS:1000045\" name=\"collision energy\" ",
+  "value=\"25\" unitCvRef=\"UO\" unitAccession=\"UO:0000266\" ",
+  "unitName=\"electronvolt\"/>"
+)
+
+test_that("a parameter group can declare a start time or collision energy", {
+  skip_without_mzr()
+  original <- test_path("fixtures", "zlib.mzML")
+  time <- paste0(
+    "<cvParam cvRef=\"MS\" accession=\"MS:1000016\" name=\"scan start time\" ",
+    "value=\"30.6\" unitCvRef=\"UO\" unitAccession=\"UO:0000010\" ",
+    "unitName=\"second\"/>"
+  )
+  only_precursor <- "</activation></precursor></precursorList>"
+  path <- rewrite_file(
+    original,
+    old = c(time, paste0(collision_energy, only_precursor), "<softwareList"),
+    new = c(
+      "<referenceableParamGroupRef ref=\"time\"/>",
+      paste0("<referenceableParamGroupRef ref='energy'/>", only_precursor),
+      paste0(
+        "<referenceableParamGroupList count=\"3\">",
+        "<referenceableParamGroup id=\"unused\"/>",
+        "<referenceableParamGroup id=\"time\">",
+        time,
+        "</referenceableParamGroup><referenceableParamGroup id=\"energy\">",
+        collision_energy,
+        "</referenceableParamGroup></referenceableParamGroupList><softwareList"
+      )
+    )
+  )
+  grouped <- measure_ms_open(path)
+  plain <- measure_ms_open(original)
+
+  expect_equal(grouped$scans, plain$scans)
+  expect_equal(plain$precursors$collision_energy, c(25, 25))
+  expect_equal(grouped$precursors, plain$precursors)
+})
+
+test_that("the energy of a later precursor is not given to the first", {
+  skip_without_mzr()
+  path <- rewrite_file(
+    test_path("fixtures", "zlib.mzML"),
+    old = c(
+      "value=\"\"/></activation></precursor></precursorList>",
+      paste0(collision_energy, "</activation></precursor><precursor>")
+    ),
+    new = c(
+      paste0(
+        "value=\"\"/>",
+        sub("25", "40", collision_energy),
+        "</activation></precursor></precursorList>"
+      ),
+      "</activation></precursor><precursor>"
+    )
+  )
+  expect_equal(measure_ms_open(path)$precursors$collision_energy, c(25, NA))
+})
+
+test_that("spaces around an equals sign don't hide an attribute", {
+  skip_without_mzr()
+  original <- system.file("extdata", "scans.mzXML", package = "measure.ms")
+  path <- rewrite_file(
+    original,
+    old = "retentionTime=\"PT30.6S\" polarity=\"+\" centroided=\"1\"",
+    new = "retentionTime = \"PT30.6S\" polarity=\"+\" centroided\n=\"1\""
+  )
+  expect_equal(measure_ms_open(path)$scans, measure_ms_open(original)$scans)
+})
