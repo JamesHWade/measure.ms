@@ -14,7 +14,7 @@ from \code{\link[=measure_ms_collect]{measure_ms_collect()}}.}
 profile scan. Other scans are returned as they are.}
 
 \item{min_intensity}{Leave out peaks whose tallest point is below this
-intensity.}
+intensity. The other centroids stay the same.}
 
 \item{valley}{Two neighboring maxima count as separate peaks if the signal
 between them falls below this fraction of the smaller one. Otherwise the

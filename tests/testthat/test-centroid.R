@@ -62,6 +62,24 @@ test_that("many shallow dips in a row are resolved from the shallowest", {
   )
 })
 
+test_that("leaving out weak peaks doesn't change the others", {
+  pick <- function(signal, least) {
+    as.data.frame(.pick_peaks(seq_along(signal), signal, least, 0.5))
+  }
+  # The second peak must not lend its points to the first.
+  expect_equal(pick(c(0, 40, 10, 30, 0), 35)$mz, 2)
+
+  signal <- withr::with_seed(1, stats::rpois(2000, 20) * stats::rexp(2000))
+  all <- pick(signal, 0)
+  for (least in c(10, 40, 80)) {
+    kept <- all[all$intensity >= least, ]
+    expect_gt(nrow(all), nrow(kept))
+    expect_gt(nrow(kept), 0)
+    expect_equal(pick(signal, least), kept, ignore_attr = "row.names")
+  }
+  expect_length(.pick_peaks(1:3, c(0, 5, 0), 10, 0.5)$mz, 0L)
+})
+
 test_that("one narrow step doesn't make its neighbors look like gaps", {
   mz <- c(100, 100.001, 100.0011, 100.0021, 100.0031)
   expect_length(.pick_peaks(mz, c(0, 8, 10, 8, 0), 0, 0.5)$mz, 1L)

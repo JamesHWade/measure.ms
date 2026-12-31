@@ -8,7 +8,7 @@
 #' @param scans Values of `x$scans$scan_id` to convert. `NULL` converts every
 #'   profile scan. Other scans are returned as they are.
 #' @param min_intensity Leave out peaks whose tallest point is below this
-#'   intensity.
+#'   intensity. The other centroids stay the same.
 #' @param valley Two neighboring maxima count as separate peaks if the signal
 #'   between them falls below this fraction of the smaller one. Otherwise the
 #'   dip is treated as noise and they give one centroid.
@@ -214,16 +214,18 @@ measure_ms_centroid <- function(
   apex <- (start[top] + end[top]) %/% 2L
 
   apex <- .drop_shallow(apex, height, valley)
-  apex <- apex[height[apex] >= min_intensity]
-  if (length(apex) == 0L) {
-    return(none)
-  }
 
   # Widen each peak until the signal falls below a quarter of its height or
-  # reaches the lowest point before the next peak.
+  # reaches the lowest point before the next peak. Weak peaks are left out only
+  # after they have set these limits, so that no neighbor takes their points.
   low <- .lowest_between(apex, height)
-  left_limit <- c(1L, low)
-  right_limit <- c(low, size)
+  tall <- height[apex] >= min_intensity
+  if (!any(tall)) {
+    return(none)
+  }
+  apex <- apex[tall]
+  left_limit <- c(1L, low)[tall]
+  right_limit <- c(low, size)[tall]
   floor <- .centroid_height * height[apex]
   first <- .widen(apex, height, floor, left_limit, -1L)
   last <- .widen(apex, height, floor, right_limit, 1L)
