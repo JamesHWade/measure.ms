@@ -290,7 +290,9 @@ measure_ms_match <- function(
     length(x) == 1L &&
     isTRUE(x >= least && x <= most && (!positive || x > 0))
   if (!valid) {
-    range <- if (positive) {
+    range <- if (positive && is.finite(most)) {
+      paste("above 0 and at most", most)
+    } else if (positive) {
       "above 0"
     } else if (is.finite(most)) {
       paste("from", least, "to", most)
