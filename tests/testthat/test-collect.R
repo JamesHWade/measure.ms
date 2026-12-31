@@ -37,6 +37,45 @@ test_that("collected scans are identical to the core reader", {
   )
 })
 
+test_that("selected ions that mzR leaves out are declared", {
+  skip_without_mzr()
+  original <- test_path("fixtures", "zlib.mzML")
+  another <- paste0(
+    "<selectedIon><cvParam cvRef=\"MS\" accession=\"MS:1000744\" ",
+    "name=\"selected ion m/z\" value=\"260.5\"/></selectedIon>"
+  )
+  # The end of the only precursor of scan 3, and an ion of the second precursor
+  # of scan 7, which is left out as a whole.
+  first <- paste0(
+    "</selectedIonList><activation><cvParam cvRef=\"MS\" ",
+    "accession=\"MS:1000422\" ",
+    "name=\"beam-type collision-induced dissociation\" value=\"\"/>",
+    "<cvParam cvRef=\"MS\" accession=\"MS:1000045\" name=\"collision energy\" ",
+    "value=\"25\" unitCvRef=\"UO\" unitAccession=\"UO:0000266\" ",
+    "unitName=\"electronvolt\"/></activation></precursor></precursorList>"
+  )
+  later <- paste0(
+    "<selectedIon><cvParam cvRef=\"MS\" accession=\"MS:1000744\" ",
+    "name=\"selected ion m/z\" value=\"100.01\""
+  )
+  path <- rewrite_file(
+    original,
+    old = c(first, later),
+    new = c(paste0(another, first), paste0(another, later))
+  )
+  run <- measure_ms_open(path)
+  ions <- function(...) {
+    grepv(
+      "ions after",
+      measure::measure_parser(collect(run, ...))$omitted_fields
+    )
+  }
+  expect_equal(ions(), "Selected ions after the first of a precursor: 1")
+  expect_length(ions(scans = 1:2), 0L)
+  plain <- measure::measure_parser(collect(measure_ms_open(original)))
+  expect_length(grepv("ions after", plain$omitted_fields), 0L)
+})
+
 test_that("Numpress spectra match the written values within its precision", {
   skip_without_mzr()
   x <- collect(example_run("numpress.mzML"))

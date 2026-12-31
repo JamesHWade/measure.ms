@@ -222,3 +222,26 @@ test_that("spaces around an equals sign don't hide an attribute", {
   )
   expect_equal(measure_ms_open(path)$scans, measure_ms_open(original)$scans)
 })
+
+test_that("only the time of a spectrum's first scan counts", {
+  skip_without_mzr()
+  original <- test_path("fixtures", "zlib.mzML")
+  time <- paste0(
+    "<scan><cvParam cvRef=\"MS\" accession=\"MS:1000016\" ",
+    "name=\"scan start time\" value=\"30.6\" "
+  )
+  later <- measure_ms_open(
+    rewrite_file(original, time, paste0("<scan></scan>", time))
+  )
+  first <- measure_ms_open(rewrite_file(
+    original,
+    "unitName=\"second\"/></scan></scanList><precursorList count=\"1\">",
+    paste0(
+      "unitName=\"second\"/></scan><scan></scan></scanList>",
+      "<precursorList count=\"1\">"
+    )
+  ))
+  plain <- measure_ms_open(original)
+  expect_equal(which(is.na(later$scans$retention_time)), 2L)
+  expect_equal(first$scans$retention_time, plain$scans$retention_time)
+})

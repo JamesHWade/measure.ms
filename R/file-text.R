@@ -1,8 +1,8 @@
 # Read declarations straight from an mzML or mzXML file ------------------------
 #
 # mzR reports a missing scan time as 0, a missing mzXML representation as
-# profile, only the first precursor of a spectrum, and chromatogram times
-# without their unit. These helpers search the file for the declarations behind
+# profile, only the first precursor of a spectrum with its first ion, and
+# chromatogram times without their unit. These helpers search the file for the declarations behind
 # those values so that the reader can tell an unknown value from a real one.
 # They look for fixed text in bounded blocks and never parse the document.
 
@@ -126,7 +126,9 @@
     c(
       "<spectrum",
       "<chromatogram",
+      "<scan",
       "<precursor",
+      "<selectedIon",
       "<instrumentConfiguration",
       "<referenceableParamGroup",
       "</referenceableParamGroup",
@@ -142,11 +144,25 @@
   in_scans <- function(position) {
     position[position < min(Inf, chromatograms)]
   }
+  # mzR reports the first precursor of a spectrum and the time of its first
+  # <scan>, so what the others declare doesn't count.
+  in_first <- function(position, starts) {
+    first <- which(!duplicated(findInterval(starts, scans)))
+    position[findInterval(position, starts) %in% first]
+  }
   precursors <- in_scans(.is_start_tag(found[["<precursor"]]))
-  # mzR reports the first precursor of a spectrum, so only its energy counts.
-  first <- which(!duplicated(findInterval(precursors, scans)))
-  energy <- in_scans(.declared_at(path, found, units[["collision_energy"]]))
-  energy <- energy[findInterval(energy, precursors) %in% first]
+  energy <- in_first(
+    in_scans(.declared_at(path, found, units[["collision_energy"]])),
+    precursors
+  )
+  time <- in_first(
+    in_scans(.declared_at(path, found, "MS:1000016")),
+    in_scans(.is_start_tag(found[["<scan"]]))
+  )
+  selected_ions <- in_first(
+    in_scans(.is_start_tag(found[["<selectedIon"]])),
+    precursors
+  )
   declared_units <- lapply(units, function(term) {
     element <- found[[term]]$element
     unique(data.frame(
@@ -159,14 +175,11 @@
     n_scans = length(scans),
     n_chromatograms = length(chromatograms),
     n_instruments = length(.is_start_tag(found[["<instrumentConfiguration"]])),
-    has_time = .count_by_scan(
-      in_scans(.declared_at(path, found, "MS:1000016")),
-      scans
-    ) >
-      0L,
+    has_time = .count_by_scan(time, scans) > 0L,
     has_representation = rep(TRUE, length(scans)),
     has_collision_energy = .count_by_scan(energy, scans) > 0L,
     n_precursors = .count_by_scan(precursors, scans),
+    n_selected_ions = .count_by_scan(selected_ions, scans),
     units = declared_units,
     numpress = any(
       .xml_attribute(
@@ -222,6 +235,8 @@
       .is_start_tag(found[["<precursorMz"]]),
       tags$position
     ),
+    # mzXML has one ion per precursor.
+    n_selected_ions = integer(nrow(tags)),
     units = list(),
     numpress = FALSE
   )

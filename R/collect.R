@@ -253,6 +253,7 @@ measure_ms_collect <- function(
   declared <- run$declared
   chosen <- run$scans[rows, ]
   extra <- sum(pmax(declared$n_precursors[rows] - 1L, 0L))
+  extra_ions <- sum(pmax(declared$n_selected_ions[rows] - 1L, 0L))
   untimed <- sum(!declared$has_time[rows])
   supplied <- vapply(
     run$supplied,
@@ -273,6 +274,9 @@ measure_ms_collect <- function(
     if (has_precursor) "Activation method, which mzR does not report",
     if (extra > 0L) {
       paste("Precursors after the first in a spectrum:", extra)
+    },
+    if (extra_ions > 0L) {
+      paste("Selected ions after the first of a precursor:", extra_ions)
     },
     if (declared$n_instruments > 1L) {
       "Instrument details, because the file has several configurations"
