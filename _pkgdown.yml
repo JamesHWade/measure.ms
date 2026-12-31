@@ -27,10 +27,11 @@ reference:
   - measure_ms_extract
   - measure_ms_chromatograms
 - title: Find peaks
-  desc: Turn profile spectra into centroids and find ions without a target list
+  desc: Find ions without a target list and put several runs on one time axis
   contents:
   - measure_ms_centroid
   - measure_ms_features
+  - measure_ms_align
 - title: Interpret ions and fragments
   desc: Calculate the ions to look for and compare fragments with a library
   contents:

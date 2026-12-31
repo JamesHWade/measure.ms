@@ -7,7 +7,8 @@ after changing `measure_ms_ions()` or after a new release of enviPat, and the
 [score checks](#library-scores) after changing `measure_ms_match()`. Run the
 [centroid checks](#centroids) after changing `measure_ms_centroid()`, and the
 [feature checks](#features) after changing `measure_ms_features()` or after a new
-release of xcms.
+release of xcms, and the [alignment check](#alignment) after changing
+`measure_ms_align()`.
 
 ## Files
 
@@ -62,7 +63,8 @@ as did `tiny.pwiz.1.1.mzML` from the HUPO-PSI mzML examples.
 - mzR writes 0 for a precursor value the file leaves out. measure.ms returns
   `NA` for every such 0, and `compare.R` treats the two as equal.
 - `ko15.CDF` from msdata is refused. Its arrays were cut down, but its point
-  counts were not, so its scans overlap.
+  counts were not, so its scans overlap. The runs in faahKO have the same fault.
+  `repair_counts.R` writes a corrected copy, which the alignment check uses.
 
 ## Ion masses and isotope patterns
 
@@ -287,8 +289,94 @@ highest m/z. The runs above gave the same features with and without the zeros.
 | `centWave` | Used for accurate-mass runs. |
 | `matchedFilter` | Used for low-resolution runs. |
 | A detector written for this package | Not written. Peaks from centWave repeat between runs about as often as those from OpenMS, and a new method would need the same checks from the start. |
-| `obiwarp` and peak groups | These correct retention times, so they belong to alignment. |
+| `obiwarp` and peak groups | Not used. See [why alignment is separate](#why-measurems-has-its-own-alignment). |
 
 xcms brings about 150 packages, so it is only suggested. measure.ms calls the
 functions that take plain vectors and doesn't use the xcms classes. xcms is under the
 GPL, and no part of it is copied here.
+
+## Alignment
+
+`align_compare.R` compares `measure_ms_align()` with the obiwarp method of xcms.
+measure.ms pairs the features it found. Obiwarp uses no features and compares whole
+spectra along the run.
+
+Neither shift is known to be right, so the script measures the drift a third way. For
+each pair of features, it moves the ion's traces from the two runs against each other
+until they correlate best. The error of a method is the median distance between its
+shift and this lag. measure.ms is judged only on pairs left out of its fit, a fifth of
+them at a time.
+
+```sh
+Rscript tools/qualification/repair_counts.R KO/ko15.CDF ko15.cdf
+Rscript tools/qualification/align_compare.R \
+  centwave 20,80 5000 0.2 60 ko15.cdf ko18.cdf ko19.cdf
+Rscript tools/qualification/align_compare.R \
+  matched_filter 3 20000 0.2 15 a0806_077.cdf a0806_078.cdf a0806_079.cdf
+```
+
+In every run, the error may be at most one scan larger than that of obiwarp. Results on
+2026-12-31 with xcms 4.12.0, in scans:
+
+| Run | Pairs measured | No alignment | measure.ms | obiwarp |
+|---|---|---|---|---|
+| **New LC-MS data**, 1.565 s per scan | | | | |
+| `ko18` | 132 | 4.00 | 1.39 | 2.20 |
+| `ko19` | 103 | 2.67 | 2.38 | 2.93 |
+| `ko21` | 89 | 12.33 | 3.42 | 3.37 |
+| `wt18` | 101 | 8.00 | 2.14 | 2.07 |
+| `wt19` | 94 | 3.50 | 1.91 | 2.38 |
+| `wt21` | 85 | 12.67 | 2.42 | 3.69 |
+| **New GC-MS data**, 0.343 s per scan | | | | |
+| `a0806_078` | 295 | 0.33 | 0.31 | 0.35 |
+| `a0806_079` | 295 | 0.67 | 0.57 | 0.36 |
+| `a0806_140` | 239 | 1.00 | 0.35 | 1.30 |
+| `a0806_141` | 234 | 3.33 | 0.35 | 1.34 |
+| `a0806_142` | 237 | 1.00 | 0.49 | 1.30 |
+| **Used to set the rules**, LC-MS | | | | |
+| `ko16` | 127 | 7.00 | 1.08 | 1.82 |
+| `ko22` | 99 | 6.33 | 2.94 | 2.78 |
+| `wt15` | 185 | 1.00 | 0.51 | 0.57 |
+| `wt16` | 136 | 8.00 | 0.92 | 1.67 |
+| `wt22` | 109 | 7.67 | 2.24 | 3.28 |
+
+The LC-MS runs are in the Bioconductor package faahKO 1.54.0 and are compared with
+`ko15`. The GC-MS runs are in PyMassSpec and are compared with `a0806_077`. Neither
+set is copied into this repository. Obiwarp ran with m/z bins of 0.6, as in the xcms
+tutorial, and otherwise with its defaults. Tuning might improve it.
+
+Two to three scans of error remain in some LC-MS runs. In `ko22` and `wt22`, ions that
+elute together drift by different amounts, and one curve can't follow them all. In
+`ko19`, alignment gains little.
+
+### Changes to the rules
+
+The first plan was to compare the two shifts directly, with a limit of two scans for
+the median difference. `wt22` missed it with 2.29. That result can't say which method
+is wrong, so the lag of the ion traces was added, and the rule above was set before the
+new data were used.
+
+Reversing the times of a run must make `measure_ms_align()` stop. The first version
+checked only how widely the pairs were spread, and it accepted seven of the 11 new runs
+when reversed. Now it counts the pairs near the curve and compares the count with what
+chance gives. It refuses all 16 reversed runs. It was then tried on two unrelated GC-MS
+studies, `a0806_077` and `gc01_0812_066`, which it had not seen. It refused them too,
+with 13 pairs near the curve where chance gives up to 35.
+
+The limit of twice the chance count comes from 400 control runs, made by reversing the
+runs above or moving their times. With `max_shift` from 3 to 200 s, one control reached
+exactly two times the chance count, and none went above it. The real runs reached at
+least 4.5 times the chance count when `max_shift` was 60 s for LC-MS and 15 s for GC-MS.
+When it was about as small as the drift, some real runs were refused.
+
+The `span` hardly matters here. From 0.1 to 1, the average error in the five runs used
+to set the rules stayed between 2.3 and 2.5 s.
+
+### Why measure.ms has its own alignment
+
+| Option | Decision |
+|---|---|
+| `obiwarp` | Not used. xcms offers it only for its own run classes, and it was less accurate on 12 of the 16 runs above. |
+| Peak groups | Not used. The method needs features that are already grouped across runs. In measure, `measure_correspondence()` does the grouping, after alignment. |
+| Peak-density grouping | Not used. It groups features by m/z and by where their times pile up. `measure_correspondence()` also keeps the evidence for each match and the candidates it rejected. |
+| A curve through paired features | Used. It needs only the feature table, so it also works for features from other software, and it runs without xcms. |
