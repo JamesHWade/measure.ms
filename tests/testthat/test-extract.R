@@ -57,6 +57,20 @@ test_that("traces report the sums written to the file", {
   )
 })
 
+test_that("a supplied polarity and type make unstated scans usable", {
+  skip_without_mzr()
+  path <- system.file("extdata", "numpress.mzML", package = "measure.ms")
+  run <- measure_ms_open(
+    path,
+    polarity = "positive",
+    spectrum_type = "centroid"
+  )
+  x <- measure_ms_extract(run, "positive", 1, scans = c(6, 8))
+
+  expect_equal(x$scan_id, c("scan=7", "scan=9"))
+  expect_equal(x$value, c(15, 612), tolerance = 2e-4)
+})
+
 test_that("each trace records its window and source file", {
   skip_without_mzr()
   run <- example_run("numpress.mzML")
@@ -85,7 +99,7 @@ test_that("requests core would refuse fail before any spectrum is read", {
   run <- example_run("numpress.mzML")
   untimed <- measure_ms_open(test_path("fixtures", "untimed.mzML"))
 
-  expect_error(measure_ms_extract(run, "positive", 1), "unknown polarity")
+  expect_error(measure_ms_extract(run, "positive", 1), "supply the values")
   expect_error(
     measure_ms_extract(run, "positive", 1, scans = 1:5),
     "centroid spectrum type"

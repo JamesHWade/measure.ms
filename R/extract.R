@@ -54,6 +54,7 @@ measure_ms_extract <- function(
   scans = NULL,
   page_points = 1e6
 ) {
+  call <- rlang::current_env()
   .check_run(run)
   candidates <- .select_scans(run, scans)
   mz_ranges <- .check_ranges(mz_ranges)
@@ -68,7 +69,10 @@ measure_ms_extract <- function(
   # Core applies its selection rules to the scan table alone, so that a request
   # it would refuse fails before any spectrum is read.
   no_data <- .empty_spectra(length(candidates))
-  chosen <- trace(candidates, no_data, mz_ranges[1L])[[1L]]
+  chosen <- rlang::try_fetch(
+    trace(candidates, no_data, mz_ranges[1L])[[1L]],
+    error = function(cnd) .explain_refusal(cnd, run$scans[candidates, ], call)
+  )
   rows <- match(chosen$scan_id, run$scans$scan_id)
 
   pages <- split(rows, .assign_pages(run$scans$point_count[rows], page_points))
@@ -78,6 +82,20 @@ measure_ms_extract <- function(
     })
   })
   .combine_pages(parts, run)
+}
+
+.explain_refusal <- function(cnd, scans, call) {
+  unstated <- anyNA(scans$polarity) || anyNA(scans$spectrum_type)
+  cli::cli_abort(
+    c(
+      "Cannot take a trace from these scans.",
+      i = if (unstated) {
+        "Some scans do not state their polarity or spectrum type. Leave them out with {.arg scans}, or supply the values in {.fn measure_ms_open}."
+      }
+    ),
+    parent = cnd,
+    call = call
+  )
 }
 
 .placeholder_ids <- list(
