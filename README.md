@@ -10,8 +10,8 @@ reads ordinary mzML and ANDI-MS files. This package reads the ones it does not:
 - ANDI-MS in NetCDF-4 form
 - any of these when the run is too large to load
 
-It also calculates the ions to look for from a formula, and compares fragment
-spectra with a library.
+It also calculates the ions to look for from a formula, finds ions without a list,
+corrects drift in retention time, and compares fragment spectra with a library.
 
 ## Installation
 
@@ -21,6 +21,7 @@ pak::pak("JamesHWade/measure.ms")
 BiocManager::install("mzR") # mzML and mzXML
 install.packages("ncdf4") # ANDI-MS
 install.packages("enviPat") # isotope masses
+BiocManager::install("xcms") # peak finding
 ```
 
 ## Read a run
@@ -113,10 +114,21 @@ result <- measure_ms_match(ms2, library, "cosine", tolerance = 0.01)
 result$candidates
 ```
 
-## What comes next
+## Find ions without a target list
 
-- Feature detection without a target list, and retention alignment
-  ([#336](https://github.com/JamesHWade/measure/issues/336))
+`measure_ms_features()` finds every ion that rises and falls over a run, and
+`measure_ms_align()` puts several runs on one time axis. The
+[guide](https://jameshwade.github.io/measure.ms/articles/find-features.html) follows
+the ions of a serum sample across two injections.
+
+```r
+first <- measure_ms_features(run_1, peak_width = c(2, 10), min_height = 2000)
+later <- measure_ms_features(run_2, peak_width = c(2, 10), min_height = 2000)
+features <- rbind(first$features, later$features)
+measure_ms_align(features, tolerance = 0.01, max_shift = 10)
+```
+
+## Which package does what
 
 The [package boundary](https://github.com/JamesHWade/measure/blob/main/inst/specs/ms-backend-boundary-v1.md)
 records which package owns each task.

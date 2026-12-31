@@ -17,6 +17,7 @@ articles:
   - articles/read-runs
   - articles/find-ions
   - articles/match-spectra
+  - articles/find-features
 
 reference:
 - title: Read runs
