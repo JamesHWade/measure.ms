@@ -2,4 +2,5 @@
 
 S3method(print,measure_ms_run)
 export(measure_ms_collect)
+export(measure_ms_extract)
 export(measure_ms_open)

@@ -76,7 +76,9 @@ measure_ms_collect <- function(
   chosen <- run$scans[rows, ]
   .check_point_budget(chosen, max_points)
 
-  spectra <- .read_spectra(run, rows)
+  spectra <- .with_mzr(run$path, function(file) {
+    .read_spectra(file, run, rows)
+  })
   acquisition <- .as_acquisition(
     run,
     rows,
@@ -87,7 +89,8 @@ measure_ms_collect <- function(
       channel_id = channel_id,
       stream_id = stream_id,
       source_id = source_id
-    )
+    ),
+    source_rows = .source_rows(run$scans$point_count, rows)
   )
   acquisition <- measure::measure_set_parser(
     acquisition,
@@ -165,17 +168,20 @@ measure_ms_collect <- function(
   }
 }
 
-# Return one two-column matrix per row. Empty spectra are never decoded, because
-# mzR fails on the whole request when an empty array was compressed.
-.read_spectra <- function(run, rows, call = rlang::caller_env()) {
+.empty_spectra <- function(n) {
+  rep(list(matrix(double(), ncol = 2L)), n)
+}
+
+# Return one two-column matrix per row from an open file. Empty spectra are
+# never decoded, because mzR fails on the whole request when an empty array was
+# compressed.
+.read_spectra <- function(file, run, rows, call = rlang::caller_env()) {
   count <- run$scans$point_count[rows]
-  out <- rep(list(matrix(double(), ncol = 2L)), length(rows))
+  out <- .empty_spectra(length(rows))
   filled <- which(count > 0L)
   if (length(filled) > 0L) {
-    out[filled] <- .with_mzr(run$path, function(file) {
-      peaks <- mzR::peaks(file, rows[filled])
-      if (is.matrix(peaks)) list(peaks) else peaks
-    })
+    peaks <- mzR::peaks(file, rows[filled])
+    out[filled] <- if (is.matrix(peaks)) list(peaks) else peaks
   }
   wrong <- which(vapply(out, nrow, integer(1)) != count)
   if (length(wrong) > 0L) {
@@ -188,7 +194,7 @@ measure_ms_collect <- function(
   out
 }
 
-.as_acquisition <- function(run, rows, spectra, ids) {
+.as_acquisition <- function(run, rows, spectra, ids, source_rows = NULL) {
   chosen <- run$scans[rows, ]
   record <- measure::measure_record(
     samples = tibble::tibble(sample_id = ids$sample_id),
@@ -227,7 +233,7 @@ measure_ms_collect <- function(
     .measures = lapply(spectra, function(x) {
       measure::new_measure_tbl(unname(x[, 1L]), unname(x[, 2L]))
     }),
-    .source_rows = .source_rows(run$scans$point_count, rows)
+    .source_rows = source_rows
   )
   measure::measure_acquisition(record, streams, scans)
 }
@@ -264,7 +270,12 @@ measure_ms_collect <- function(
   )
 }
 
-.declare_parser <- function(run, rows, source_id) {
+.declare_parser <- function(
+  run,
+  rows,
+  source_id,
+  parser = "measure_ms_collect"
+) {
   declared <- run$declared
   chosen <- run$scans[rows, ]
   extra <- sum(pmax(declared$n_precursors[rows] - 1L, 0L))
@@ -329,12 +340,14 @@ measure_ms_collect <- function(
     ) {
       "Point positions beyond 2^31 - 1 left unknown"
     },
-    "Sample, injection, channel, stream and source IDs supplied by caller",
+    if (parser == "measure_ms_collect") {
+      "Sample, injection, channel, stream and source IDs supplied by caller"
+    },
     "Source rows count points from one across all spectra in file order",
     "Saturation unknown"
   )
   measure::measure_parser_declaration(
-    parser_name = "measure_ms_collect",
+    parser_name = parser,
     parser_version = as.character(utils::packageVersion("measure.ms")),
     source_format = run$format,
     profile = "measure-acquisition",

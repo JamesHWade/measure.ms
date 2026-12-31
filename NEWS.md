@@ -5,4 +5,6 @@
   polarity or spectrum type for scans that leave it out.
 * `measure_ms_collect()` loads chosen scans into a measure acquisition and
   records what mzR leaves out.
+* `measure_ms_extract()` returns total and extracted ion traces from files that
+  are too large to load, reading one page of spectra at a time.
 * The package registers with measure as the mass spectrometry pack.
