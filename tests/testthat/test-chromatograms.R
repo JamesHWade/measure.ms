@@ -105,6 +105,65 @@ test_that("each chromatogram keeps its own time unit", {
   expect_equal(x$curves$axis_unit, c("s", "min", "min"))
 })
 
+test_that("parameter groups can declare the type and units", {
+  skip_without_mzr()
+  original <- system.file("extdata", "srm.mzML", package = "measure.ms")
+  text <- readChar(original, file.size(original), useBytes = TRUE)
+  term <- function(name) {
+    found <- gregexpr(sprintf("<cvParam[^>]*name=\"%s\"[^>]*>", name), text)
+    c(regmatches(text, found)[[1L]])
+  }
+  # The first time array refers to a group in seconds and the others to one in
+  # minutes, as written in the original.
+  minutes <- term("time array")[[1L]]
+  seconds <- gsub("minute", "second", sub("0000031", "0000010", minutes))
+  type <- term("total ion current chromatogram")
+  intensity <- term("intensity array")[[1L]]
+  group <- function(id, ...) {
+    sprintf(
+      "<referenceableParamGroup id=\"%s\">%s</referenceableParamGroup>",
+      id,
+      paste0(...)
+    )
+  }
+  refer <- function(text, term, id) {
+    sub(
+      term,
+      sprintf("<referenceableParamGroupRef ref=\"%s\"/>", id),
+      text,
+      fixed = TRUE
+    )
+  }
+  text <- refer(text, type, "tic")
+  text <- refer(text, minutes, "seconds")
+  text <- refer(refer(text, minutes, "minutes"), minutes, "minutes")
+  text <- refer(text, intensity, "counts")
+  text <- sub(
+    "<softwareList",
+    paste0(
+      "<referenceableParamGroupList count=\"4\">",
+      group("tic", type),
+      group("seconds", seconds),
+      group("minutes", minutes),
+      group("counts", intensity),
+      "</referenceableParamGroupList><softwareList"
+    ),
+    text,
+    fixed = TRUE
+  )
+  path <- withr::local_tempfile(fileext = ".mzML")
+  writeChar(text, path, eos = NULL, useBytes = TRUE)
+
+  grouped <- measure_ms_open(path)
+  plain <- measure_ms_open(original)
+  expect_equal(grouped$chromatograms$time_unit, c("s", "min", "min"))
+  same <- setdiff(names(plain$chromatograms), "time_unit")
+  expect_equal(grouped$chromatograms[same], plain$chromatograms[same])
+  x <- load_chromatograms(grouped)
+  expect_equal(x$curves$axis_unit, c("s", "min", "min"))
+  expect_equal(x$curves$.measures, load_chromatograms(plain)$curves$.measures)
+})
+
 test_that("a chromatogram without a time unit is refused by name", {
   skip_without_mzr()
   path <- edited_srm(

@@ -157,6 +157,13 @@
     ),
     elements = c("<chromatogram", chromatogram_types, units, numpress)
   )
+  # Every spectrum can refer to groups, and the text of these tags is slow to
+  # read. So read them once, and only if a group holds a term of interest.
+  group_tags <- NULL
+  delayedAssign("group_tags", {
+    tag <- "<referenceableParamGroup"
+    .find_in_file(path, tag, elements = tag)[[tag]]
+  })
   scans <- .is_start_tag(found[["<spectrum"]])
   chromatograms <- .is_start_tag(found[["<chromatogram"]])
   # Chromatograms follow the spectra and carry their own precursors.
@@ -171,11 +178,19 @@
   }
   precursors <- in_scans(.is_start_tag(found[["<precursor"]]))
   energy <- in_first(
-    in_scans(.declared_at(path, found, units[["collision_energy"]])),
+    in_scans(
+      .resolve_groups(
+        found[[units[["collision_energy"]]]],
+        found,
+        group_tags
+      )$position
+    ),
     precursors
   )
   time <- in_first(
-    in_scans(.declared_at(path, found, "MS:1000016")),
+    in_scans(
+      .resolve_groups(found[["MS:1000016"]], found, group_tags)$position
+    ),
     in_scans(.is_start_tag(found[["<scan"]]))
   )
   selected_ions <- in_first(
@@ -202,7 +217,8 @@
       found,
       chromatograms,
       units,
-      types = do.call(rbind, found[chromatogram_types])
+      types = do.call(rbind, found[chromatogram_types]),
+      group_tags
     ),
     units = declared_units,
     numpress = any(
@@ -215,38 +231,46 @@
   )
 }
 
-# Positions where a term is declared. A file can put a term in a parameter group
-# near its start. Then each reference to the group declares the term.
-.declared_at <- function(path, found, term) {
-  position <- found[[term]]$position
+# Where a term is declared. A file can put a term in a parameter group near its
+# start. Then each reference to the group declares the term, with the text it has
+# in the group. `tags` holds the groups and references of the file. It is a lazy
+# argument, so the file is read again only if a term is in a group.
+.resolve_groups <- function(hits, found, tags) {
   starts <- .is_start_tag(found[["<referenceableParamGroup"]])
   # These include the end of the list, because an empty group has no end tag.
   ends <- found[["</referenceableParamGroup"]]$position
-  group <- findInterval(position, starts)
-  inside <- .is_between(position, starts, ends)
+  group <- findInterval(hits$position, starts)
+  inside <- .is_between(hits$position, starts, ends)
   if (!any(inside)) {
-    return(position)
+    return(hits)
   }
-  # Reading the text of every reference is slow, so do it only when needed.
-  tag <- "<referenceableParamGroup"
-  tags <- .find_in_file(path, tag, elements = tag)[[tag]]
-  holders <- tags$position %in% starts[unique(group[inside])]
-  holds_term <- startsWith(tags$element, "<referenceableParamGroupRef") &
-    .xml_attribute(tags$element, "ref") %in%
-      .xml_attribute(tags$element[holders], "id")
-  sort(c(position[!inside], tags$position[holds_term]))
+  id <- .xml_attribute(tags$element, "id")
+  id <- id[match(starts[group[inside]], tags$position)]
+  references <- tags[startsWith(tags$element, "<referenceableParamGroupRef"), ]
+  held <- match(.xml_attribute(references$element, "ref"), id)
+  references$element <- hits$element[inside][held]
+  hits <- rbind(hits[!inside, ], references[!is.na(held), ])
+  hits[order(hits$position), ]
 }
 
 # Read what each <chromatogram> says about itself. `starts` holds the position
 # of each one, in file order.
-.chromatogram_declarations <- function(found, starts, units, types) {
+.chromatogram_declarations <- function(
+  found,
+  starts,
+  units,
+  types,
+  group_tags
+) {
   first_in_each <- function(hits, attribute) {
     owner <- findInterval(hits$position, starts)
     value <- .xml_attribute(hits$element, attribute)
     value[match(seq_along(starts), owner)]
   }
   types <- types[startsWith(types$element, "<cvParam"), ]
-  types <- types[order(types$position), ]
+  types <- .resolve_groups(types[order(types$position), ], found, group_tags)
+  time <- .resolve_groups(found[[units[["time_array"]]]], found, group_tags)
+  intensity <- .resolve_groups(found[[units[["intensity"]]]], found, group_tags)
   tags <- found[["<chromatogram"]]
   tags <- tags[tags$position %in% starts, ]
   energy <- found[[units[["collision_energy"]]]]
@@ -257,12 +281,12 @@
     )),
     type = first_in_each(types, "name"),
     time_unit = .unit_code(
-      first_in_each(found[[units[["time_array"]]]], "unitAccession"),
-      first_in_each(found[[units[["time_array"]]]], "unitName")
+      first_in_each(time, "unitAccession"),
+      first_in_each(time, "unitName")
     ),
     intensity_unit = .unit_code(
-      first_in_each(found[[units[["intensity"]]]], "unitAccession"),
-      first_in_each(found[[units[["intensity"]]]], "unitName")
+      first_in_each(intensity, "unitAccession"),
+      first_in_each(intensity, "unitName")
     ),
     has_collision_energy = !is.na(first_in_each(energy, "accession")),
     collision_energy_unit = .unit_code(
