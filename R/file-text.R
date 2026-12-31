@@ -1,0 +1,183 @@
+# Read declarations straight from an mzML or mzXML file ------------------------
+#
+# mzR reports a missing scan time as 0, a missing mzXML representation as
+# profile, only the first precursor of a spectrum, and chromatogram times
+# without their unit. These helpers search the file for the declarations behind
+# those values so that the reader can tell an unknown value from a real one.
+# They look for fixed text in bounded blocks and never parse the document.
+
+# Find `patterns` in a file. Returns one data frame per pattern with the byte
+# position of each match, the byte that follows it and, for patterns listed in
+# `elements`, the text of the XML element that contains it.
+.find_in_file <- function(
+  path,
+  patterns,
+  elements = character(),
+  block_size = 8 * 1024^2
+) {
+  con <- file(path, open = "rb")
+  on.exit(close(con))
+  found <- stats::setNames(vector("list", length(patterns)), patterns)
+  carry <- raw()
+  offset <- 0
+  repeat {
+    new <- readBin(con, "raw", n = block_size)
+    at_end <- length(new) < block_size
+    block <- c(carry, new)
+    # Stop each block after a complete element so that no match is split.
+    last <- if (at_end) {
+      length(block)
+    } else {
+      max(0L, grepRaw(">", block, fixed = TRUE, all = TRUE))
+    }
+    if (last > 0L) {
+      carry <- block[-seq_len(last)]
+      length(block) <- last
+      for (pattern in patterns) {
+        hits <- .find_in_block(block, pattern, pattern %in% elements)
+        hits$position <- hits$position + offset
+        found[[pattern]] <- c(found[[pattern]], list(hits))
+      }
+      offset <- offset + last
+    } else {
+      carry <- block
+    }
+    if (at_end) {
+      break
+    }
+  }
+  lapply(found, function(x) do.call(rbind, x))
+}
+
+.find_in_block <- function(block, pattern, with_element) {
+  position <- grepRaw(pattern, block, fixed = TRUE, all = TRUE)
+  after <- position + nchar(pattern, "bytes")
+  element <- if (with_element) {
+    vapply(position, .element_at, character(1), block = block)
+  } else {
+    rep(NA_character_, length(position))
+  }
+  data.frame(
+    position = as.double(position),
+    following = as.integer(block[pmin(after, length(block))]),
+    element = element
+  )
+}
+
+.element_at <- function(position, block, reach = 4096L) {
+  from <- max(1L, position - reach)
+  to <- min(length(block), position + reach)
+  text <- rawToChar(block[from:to])
+  Encoding(text) <- "bytes"
+  opens <- gregexpr("<", text, fixed = TRUE, useBytes = TRUE)[[1L]]
+  closes <- gregexpr(">", text, fixed = TRUE, useBytes = TRUE)[[1L]]
+  here <- position - from + 1L
+  start <- opens[opens > 0L & opens <= here]
+  end <- closes[closes >= here]
+  if (length(start) == 0L || length(end) == 0L) {
+    return(NA_character_)
+  }
+  out <- rawToChar(block[(from + max(start) - 1L):(from + min(end) - 1L)])
+  iconv(out, "UTF-8", "UTF-8", sub = "?")
+}
+
+.xml_attribute <- function(element, name) {
+  pattern <- paste0(".*[[:space:]]", name, "=(\"([^\"]*)\"|'([^']*)').*")
+  value <- ifelse(
+    grepl(pattern, element),
+    sub(pattern, "\\2\\3", element),
+    NA_character_
+  )
+  value[!is.na(value) & !nzchar(trimws(value))] <- NA_character_
+  value
+}
+
+# Whitespace or ">" ends an element name, so "<spectrum" skips <spectrumList>.
+.is_start_tag <- function(hits) {
+  hits$position[hits$following %in% c(9L, 10L, 13L, 32L, 62L)]
+}
+
+.count_by_scan <- function(position, scans) {
+  tabulate(findInterval(position, scans), nbins = length(scans))
+}
+
+.read_mzml_declarations <- function(path) {
+  units <- c(
+    time_array = "MS:1000595",
+    intensity = "MS:1000515",
+    collision_energy = "MS:1000045"
+  )
+  numpress <- sprintf("MS:%d", c(1002312:1002314, 1002746:1002748))
+  found <- .find_in_file(
+    path,
+    c(
+      "<spectrum",
+      "<chromatogram",
+      "<precursor",
+      "<instrumentConfiguration",
+      "MS:1000016",
+      units,
+      numpress
+    ),
+    elements = units
+  )
+  scans <- .is_start_tag(found[["<spectrum"]])
+  chromatograms <- .is_start_tag(found[["<chromatogram"]])
+  # Chromatograms follow the spectra and carry their own precursors.
+  in_scans <- function(position) {
+    position[position < min(Inf, chromatograms)]
+  }
+  declared_units <- lapply(units, function(term) {
+    element <- found[[term]]$element
+    unique(data.frame(
+      accession = .xml_attribute(element, "unitAccession"),
+      name = .xml_attribute(element, "unitName")
+    ))
+  })
+  names(declared_units) <- names(units)
+  list(
+    n_scans = length(scans),
+    n_chromatograms = length(chromatograms),
+    n_instruments = length(.is_start_tag(found[["<instrumentConfiguration"]])),
+    has_time = .count_by_scan(in_scans(found[["MS:1000016"]]$position), scans) >
+      0L,
+    has_representation = rep(TRUE, length(scans)),
+    has_collision_energy = .count_by_scan(
+      in_scans(found[[units[["collision_energy"]]]]$position),
+      scans
+    ) >
+      0L,
+    n_precursors = .count_by_scan(
+      in_scans(.is_start_tag(found[["<precursor"]])),
+      scans
+    ),
+    units = declared_units,
+    numpress = any(vapply(found[numpress], nrow, integer(1)) > 0L)
+  )
+}
+
+.read_mzxml_declarations <- function(path) {
+  found <- .find_in_file(
+    path,
+    c("<scan", "<precursorMz", "<msInstrument"),
+    elements = "<scan"
+  )
+  tags <- found[["<scan"]]
+  tags <- tags[tags$following %in% c(9L, 10L, 13L, 32L, 62L), ]
+  list(
+    n_scans = nrow(tags),
+    n_chromatograms = 0L,
+    n_instruments = length(.is_start_tag(found[["<msInstrument"]])),
+    has_time = !is.na(.xml_attribute(tags$element, "retentionTime")),
+    has_representation = !is.na(.xml_attribute(tags$element, "centroided")),
+    has_collision_energy = !is.na(
+      .xml_attribute(tags$element, "collisionEnergy")
+    ),
+    n_precursors = .count_by_scan(
+      .is_start_tag(found[["<precursorMz"]]),
+      tags$position
+    ),
+    units = list(),
+    numpress = FALSE
+  )
+}

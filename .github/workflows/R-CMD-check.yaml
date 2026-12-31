@@ -27,6 +27,8 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Fail instead of skipping when the mzR backend is missing.
+      MEASURE_MS_REQUIRE_MZR: true
     steps:
       - uses: actions/checkout@v7
       - uses: r-lib/actions/setup-pandoc@v2
