@@ -59,7 +59,16 @@
 #'
 #' # Two chlorine atoms give a strong M+2 peak.
 #' dichlorobenzene <- data.frame(candidate_id = "DCB", formula = "C6H4Cl2")
-#' measure_ms_ions(dichlorobenzene, "[M]+", isotopes = "combined")
+#' pattern <- measure_ms_ions(dichlorobenzene, "[M]+", isotopes = "combined")
+#' pattern[c("ion_id", "mz", "relative_abundance")]
+#' plot(
+#'   pattern$mz,
+#'   100 * pattern$relative_abundance,
+#'   type = "h",
+#'   xlab = "m/z",
+#'   ylab = "Relative abundance (%)",
+#'   main = "Calculated isotope pattern of dichlorobenzene"
+#' )
 #' @export
 measure_ms_ions <- function(
   candidates,
