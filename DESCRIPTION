@@ -24,6 +24,7 @@ Imports:
     tibble
 Suggests:
     mzR,
+    ncdf4,
     testthat (>= 3.0.0),
     withr,
     xml2

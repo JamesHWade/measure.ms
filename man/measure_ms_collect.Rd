@@ -34,13 +34,13 @@ when the file describes the instrument or precursors, attached
 }
 \description{
 Read the spectra of a run opened with \code{\link[=measure_ms_open]{measure_ms_open()}} and return them in
-the same record as \code{\link[measure:measure_read_mzml]{measure::measure_read_mzml()}}, ready for
+the same record as measure's own readers, ready for
 \code{\link[measure:measure_ms_trace]{measure::measure_ms_trace()}} and the other core functions.
 }
 \details{
 Retention times are in seconds. \code{.source_rows} counts points from the start
-of the file, so a subset of scans keeps the positions it would have in the
-whole run. Saturation is unknown.
+of the file, or of the stored arrays in an ANDI-MS file, so a subset of scans
+keeps the positions it would have in the whole run. Saturation is unknown.
 
 The attached \code{\link[measure:measure_parser]{measure::measure_parser()}} declaration lists what was left out,
 including anything mzR does not report, such as the activation method and

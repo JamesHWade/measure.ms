@@ -1,7 +1,7 @@
 #' Load scans from a run into a measure acquisition
 #'
 #' Read the spectra of a run opened with [measure_ms_open()] and return them in
-#' the same record as [measure::measure_read_mzml()], ready for
+#' the same record as measure's own readers, ready for
 #' [measure::measure_ms_trace()] and the other core functions.
 #'
 #' @param run A run from [measure_ms_open()].
@@ -14,8 +14,8 @@
 #'
 #' @details
 #' Retention times are in seconds. `.source_rows` counts points from the start
-#' of the file, so a subset of scans keeps the positions it would have in the
-#' whole run. Saturation is unknown.
+#' of the file, or of the stored arrays in an ANDI-MS file, so a subset of scans
+#' keeps the positions it would have in the whole run. Saturation is unknown.
 #'
 #' The attached [measure::measure_parser()] declaration lists what was left out,
 #' including anything mzR does not report, such as the activation method and
@@ -76,7 +76,7 @@ measure_ms_collect <- function(
   chosen <- run$scans[rows, ]
   .check_point_budget(chosen$point_count, max_points)
 
-  spectra <- .with_mzr(run$path, function(file) {
+  spectra <- .with_run(run, function(file) {
     .read_spectra(file, run, rows)
   })
   acquisition <- .as_acquisition(
@@ -90,7 +90,7 @@ measure_ms_collect <- function(
       stream_id = stream_id,
       source_id = source_id
     ),
-    source_rows = .source_rows(run$scans$point_count, rows)
+    source_rows = .source_rows(run, rows)
   )
   acquisition <- measure::measure_set_parser(
     acquisition,
@@ -185,16 +185,13 @@ measure_ms_collect <- function(
   rep(list(matrix(double(), ncol = 2L)), n)
 }
 
-# Return one two-column matrix per row from an open file. Empty spectra are
-# never decoded, because mzR fails on the whole request when an empty array was
-# compressed.
+# Return one two-column matrix per row from an open file.
 .read_spectra <- function(file, run, rows, call = rlang::caller_env()) {
   count <- run$scans$point_count[rows]
-  out <- .empty_spectra(length(rows))
-  filled <- which(count > 0L)
-  if (length(filled) > 0L) {
-    peaks <- mzR::peaks(file, rows[filled])
-    out[filled] <- if (is.matrix(peaks)) list(peaks) else peaks
+  out <- if (.is_netcdf(run$format)) {
+    .andi_spectra(file, run, rows, call)
+  } else {
+    .mzr_spectra(file, count, rows)
   }
   wrong <- which(vapply(out, nrow, integer(1)) != count)
   if (length(wrong) > 0L) {
@@ -229,9 +226,9 @@ measure_ms_collect <- function(
     source_id = ids$source_id,
     kind = "ms",
     time_unit = "s",
-    mz_unit = "m/z",
+    mz_unit = run$units$mz,
     value_name = "intensity",
-    value_unit = .intensity_unit(run$declared)
+    value_unit = run$units$intensity
   )
   scans <- tibble::tibble(
     scan_id = chosen$scan_id,
@@ -242,7 +239,7 @@ measure_ms_collect <- function(
     polarity = chosen$polarity,
     ms_level = chosen$ms_level,
     spectrum_type = chosen$spectrum_type,
-    source_scan_id = chosen$scan_id,
+    source_scan_id = run$source_scan_id[rows],
     .measures = lapply(spectra, function(x) {
       measure::new_measure_tbl(unname(x[, 1L]), unname(x[, 2L]))
     }),
@@ -251,23 +248,15 @@ measure_ms_collect <- function(
   measure::measure_acquisition(record, streams, scans)
 }
 
-.source_rows <- function(point_count, rows) {
-  end <- cumsum(as.double(point_count))
-  start <- end - point_count
-  lapply(rows, function(i) {
-    if (end[[i]] > .Machine$integer.max) {
-      return(rep(NA_integer_, point_count[[i]]))
+.source_rows <- function(run, rows) {
+  first <- run$first_point[rows]
+  count <- run$scans$point_count[rows]
+  lapply(seq_along(rows), function(i) {
+    if (first[[i]] + count[[i]] > .Machine$integer.max) {
+      return(rep(NA_integer_, count[[i]]))
     }
-    as.integer(start[[i]] + seq_len(point_count[[i]]))
+    as.integer(first[[i]] + seq_len(count[[i]]))
   })
-}
-
-.intensity_unit <- function(declared) {
-  unit <- declared$units$intensity
-  if (is.null(unit) || nrow(unit) != 1L || is.na(unit$accession)) {
-    return(NA_character_)
-  }
-  .unit_code(unit$accession, unit$name)
 }
 
 .ms_metadata <- function(run, scan_id, stream_id) {
@@ -310,6 +299,12 @@ measure_ms_collect <- function(
     if (declared$n_chromatograms > 0L) {
       paste("Stored chromatograms:", declared$n_chromatograms)
     },
+    if (.is_netcdf(run$format)) {
+      "Times for single points, and instrument and method tables"
+    },
+    if (anyNA(run$source_scan_id)) {
+      "Scan numbers, which the file does not give"
+    },
     if (has_precursor) "Activation method, which mzR does not report",
     if (extra > 0L) {
       paste("Precursors after the first in a spectrum:", extra)
@@ -322,8 +317,17 @@ measure_ms_collect <- function(
     }
   )
   assumptions <- c(
-    paste(run$backend, "decoded the spectra with ProteoWizard"),
-    "Scan start times converted to seconds by ProteoWizard",
+    if (.is_netcdf(run$format)) {
+      c(
+        paste(run$backend, "decoded the arrays"),
+        "scan_acquisition_time is in seconds, as ASTM E2077 requires"
+      )
+    } else {
+      c(
+        paste(run$backend, "decoded the spectra with ProteoWizard"),
+        "Scan start times converted to seconds by ProteoWizard"
+      )
+    },
     if (declared$numpress) {
       "MS-Numpress values approximate the values recorded by the instrument"
     },
@@ -348,15 +352,20 @@ measure_ms_collect <- function(
       "Collision energy without one declared unit recorded as 'unspecified'"
     },
     if (
-      sum(as.double(run$scans$point_count[seq_len(max(rows))])) >
-        .Machine$integer.max
+      any(
+        (run$first_point + run$scans$point_count)[rows] > .Machine$integer.max
+      )
     ) {
       "Point positions beyond 2^31 - 1 left unknown"
     },
     if (parser == "measure_ms_collect") {
       "Sample, injection, channel, stream and source IDs supplied by caller"
     },
-    "Source rows count points from one across all spectra in file order",
+    if (.is_netcdf(run$format)) {
+      "Source rows are one-based positions in mass_values and intensity_values"
+    } else {
+      "Source rows count points from one across all spectra in file order"
+    },
     "Saturation unknown"
   )
   measure::measure_parser_declaration(

@@ -7,7 +7,8 @@
 measure_ms_open(path, polarity = NULL, spectrum_type = NULL)
 }
 \arguments{
-\item{path}{Path to one local mzML or mzXML file.}
+\item{path}{Path to one local mzML, mzXML or ANDI-MS (\code{.cdf}) file. ANDI-MS
+files need the \pkg{ncdf4} package and the others need \pkg{mzR}.}
 
 \item{polarity, spectrum_type}{What to record for scans that leave these out,
 if you know it from the method: \code{"positive"} or \code{"negative"}, and
@@ -32,15 +33,15 @@ an SRM transition. Its columns are \code{chromatogram_index},
 }
 }
 \description{
-Read the scan table of an mzML or mzXML file through
-\pkg{mzR}, including files with MS-Numpress compression. The spectra stay on
+Read the scan table of an mzML, mzXML or ANDI-MS file. The spectra stay on
 disk until you ask for them, so you can look through a large run and choose
 scans before using memory for them.
 }
 \details{
 Core measure reads ordinary mzML with \code{\link[measure:measure_read_mzml]{measure::measure_read_mzml()}} and
-needs no Bioconductor packages. Use this function for the files that reader
-does not accept.
+classic ANDI-MS with \code{\link[measure:measure_read_andi_ms]{measure::measure_read_andi_ms()}}, and needs no other
+packages. Use this function for the files those readers do not accept: mzXML,
+MS-Numpress compression, NetCDF-4, and runs too large to load.
 }
 \section{Unknown values}{
 

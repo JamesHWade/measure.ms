@@ -1,4 +1,77 @@
-# Turn mzR's header into tables with explicit unknown values -------------------
+# Read mzML and mzXML through mzR, with explicit unknown values -----------------
+
+.with_mzr <- function(path, code) {
+  file <- mzR::openMSfile(path, backend = "pwiz")
+  on.exit(mzR::close(file))
+  code(file)
+}
+
+.open_mzr <- function(path, format, call) {
+  declared <- switch(
+    format,
+    mzML = .read_mzml_declarations(path),
+    mzXML = .read_mzxml_declarations(path)
+  )
+  read <- .with_mzr(path, function(file) {
+    list(
+      header = if (length(file) > 0L) mzR::header(file),
+      # nChrom() crashes R on an mzXML file, which has no chromatograms.
+      chromatograms = if (declared$n_chromatograms > 0L) {
+        mzR::chromatogramHeader(file)
+      },
+      instrument = mzR::instrumentInfo(file)
+    )
+  })
+  .check_count(read$header, declared$n_scans, "spectr{?um/a}", call)
+  .check_count(
+    read$chromatograms,
+    declared$n_chromatograms,
+    "chromatogram{?s}",
+    call
+  )
+  scans <- .mzr_scans(read$header, declared, call)
+  list(
+    backend = paste("mzR", utils::packageVersion("mzR")),
+    scans = scans,
+    source_scan_id = scans$scan_id,
+    first_point = cumsum(as.double(scans$point_count)) - scans$point_count,
+    precursors = .mzr_precursors(read$header, declared),
+    chromatograms = .mzr_chromatograms(read$chromatograms, declared),
+    instrument = .mzr_instrument(read$instrument, declared),
+    units = list(mz = "m/z", intensity = .intensity_unit(declared)),
+    declared = declared
+  )
+}
+
+.check_count <- function(header, expected, noun, call) {
+  found <- if (is.null(header)) 0L else nrow(header)
+  if (found != expected) {
+    cli::cli_abort(
+      c(
+        "The index does not match the file.",
+        x = paste0(
+          "The file contains {expected} ",
+          noun,
+          ", but mzR found {found}."
+        ),
+        i = "The file may be cut short or have a damaged index."
+      ),
+      call = call
+    )
+  }
+}
+
+# Empty spectra are never decoded, because mzR fails on the whole request when
+# an empty array was compressed.
+.mzr_spectra <- function(file, count, rows) {
+  out <- .empty_spectra(length(rows))
+  filled <- which(count > 0L)
+  if (length(filled) > 0L) {
+    peaks <- mzR::peaks(file, rows[filled])
+    out[filled] <- if (is.matrix(peaks)) list(peaks) else peaks
+  }
+  out
+}
 
 .zero_to_na <- function(x) {
   x[!is.na(x) & x == 0] <- NA
@@ -111,6 +184,14 @@
     intensity_unit = stated$intensity_unit,
     point_count = stated$point_count
   )
+}
+
+.intensity_unit <- function(declared) {
+  unit <- declared$units$intensity
+  if (is.null(unit) || nrow(unit) != 1L || is.na(unit$accession)) {
+    return(NA_character_)
+  }
+  .unit_code(unit$accession, unit$name)
 }
 
 .mzr_instrument <- function(info, declared) {

@@ -169,16 +169,26 @@ test_that("open rejects paths that are not mass spectrometry files", {
   expect_error(measure_ms_open(c("a", "b")), "one file path")
 
   text <- withr::local_tempfile(lines = "m/z,intensity", fileext = ".mzML")
-  expect_error(measure_ms_open(text), "not an mzML or mzXML file")
+  expect_error(measure_ms_open(text), "not an mzML, mzXML or NetCDF file")
+
+  zipped <- withr::local_tempfile(fileext = ".mzML.gz")
+  con <- gzfile(zipped, "w")
+  writeLines("<mzML/>", con)
+  close(con)
+  expect_error(measure_ms_open(zipped), "gunzip")
 
   entity <- withr::local_tempfile(lines = "<!DOCTYPE x><mzML/>")
   expect_error(measure_ms_open(entity), "document type")
 })
 
 test_that("open explains how to install a missing backend", {
-  local_mocked_bindings(.has_mzr = function() FALSE)
+  local_mocked_bindings(.has_package = function(package) FALSE)
 
   expect_error(example_run("numpress.mzML"), "BiocManager::install")
+
+  hdf5 <- withr::local_tempfile()
+  writeBin(as.raw(c(0x89, 0x48, 0x44, 0x46, 1:8)), hdf5)
+  expect_error(measure_ms_open(hdf5), "install.packages.*ncdf4")
 })
 
 test_that("open stops when mzR finds a different number of spectra", {

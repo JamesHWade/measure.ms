@@ -3,7 +3,9 @@
 #   Rscript tools/qualification/compare.R ORACLE_DIR FILE [FILE ...]
 #
 # Metadata and array digests must match exactly, except that Numpress decoders
-# may round the last bits differently. Prints one row per file and exits with
+# may round the last bits differently. An ANDI-MS file is compared with
+# measure's own reader instead, which decodes NetCDF-3 in base R, both as it is
+# and after `nccopy` turns it into NetCDF-4. Prints one row per file and exits with
 # an error when anything differs.
 
 args <- commandArgs(TRUE)
@@ -35,7 +37,35 @@ differs <- function(mine, theirs, tolerance = 0) {
   sum(!((is.na(mine) & is.na(theirs)) | (!is.na(same) & same)))
 }
 
+compare_andi <- function(file) {
+  ids <- list("s", "i", "c", "st", "f")
+  core <- do.call(
+    measure::measure_read_andi_ms,
+    c(file, ids)
+  )
+  v4 <- tempfile(fileext = ".cdf")
+  on.exit(unlink(v4))
+  stopifnot(system2("nccopy", c("-k", "nc4", shQuote(file), shQuote(v4))) == 0L)
+  compare <- function(path) {
+    run <- measure.ms::measure_ms_open(path)
+    x <- do.call(
+      measure.ms::measure_ms_collect,
+      c(list(run), ids, max_points = 5e7)
+    )
+    metadata <- measure::measure_get_ms_metadata
+    c(
+      scans = !isTRUE(all.equal(x$scans, core$scans, tolerance = 0)),
+      streams = !identical(x$streams, core$streams),
+      metadata = !identical(metadata(x), metadata(core))
+    )
+  }
+  c(netcdf3 = compare(file), netcdf4 = compare(v4))
+}
+
 compare_file <- function(file) {
+  if (grepl("[.]cdf$", file, ignore.case = TRUE)) {
+    return(compare_andi(file))
+  }
   run <- measure.ms::measure_ms_open(file)
   scans <- run$scans
   theirs <- read_table(file, "scans")

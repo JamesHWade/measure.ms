@@ -9,4 +9,6 @@
   are too large to load, reading one page of spectra at a time.
 * `measure_ms_chromatograms()` loads stored chromatograms, such as SRM and MRM
   transitions, into a measure record.
+* All of these except `measure_ms_chromatograms()` also read ANDI-MS files
+  through ncdf4, in both the classic NetCDF-3 and the NetCDF-4 form.
 * The package registers with measure as the mass spectrometry pack.
