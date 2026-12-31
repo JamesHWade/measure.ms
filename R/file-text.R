@@ -8,7 +8,8 @@
 
 # Find `patterns` in a file. Returns one data frame per pattern with the byte
 # position of each match, the byte that follows it and, for patterns listed in
-# `elements`, the text of the XML element that contains it.
+# `elements`, the text of the XML element that contains it. Matches inside XML
+# comments are left out.
 .find_in_file <- function(
   path,
   patterns,
@@ -17,6 +18,9 @@
 ) {
   con <- file(path, open = "rb")
   on.exit(close(con))
+  comment <- c(start = "<!--", end = "-->")
+  wanted <- patterns
+  patterns <- c(patterns, comment)
   found <- stats::setNames(vector("list", length(patterns)), patterns)
   carry <- raw()
   offset <- 0
@@ -42,7 +46,18 @@
       break
     }
   }
-  lapply(found, function(x) do.call(rbind, x))
+  found <- lapply(found, function(x) do.call(rbind, x))
+  starts <- found[[comment[["start"]]]]$position
+  ends <- found[[comment[["end"]]]]$position
+  lapply(found[wanted], function(hits) {
+    hits[!.is_between(hits$position, starts, ends), ]
+  })
+}
+
+# Is the last start before a position later than the last end before it?
+.is_between <- function(position, starts, ends) {
+  c(0, starts)[findInterval(position, starts) + 1L] >
+    c(0, ends)[findInterval(position, ends) + 1L]
 }
 
 # Position of the last ">", or 0. Look near the end first, since a whole block
@@ -199,8 +214,7 @@
   # These include the end of the list, because an empty group has no end tag.
   ends <- found[["</referenceableParamGroup"]]$position
   group <- findInterval(position, starts)
-  inside <- c(0, starts)[group + 1L] >
-    c(0, ends)[findInterval(position, ends) + 1L]
+  inside <- .is_between(position, starts, ends)
   if (!any(inside)) {
     return(position)
   }

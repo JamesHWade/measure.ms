@@ -12,6 +12,25 @@ test_that("declarations do not depend on where blocks split the file", {
   }
 })
 
+test_that("declarations inside comments are ignored", {
+  skip_without_mzr()
+  original <- test_path("fixtures", "zlib.mzML")
+  # mzR can't open a file with a complete tag in a comment.
+  comment <- "<!-- was <spectrum index=\"99\" MS:1000016 -->"
+  path <- rewrite_file(
+    original,
+    old = "<spectrum index=\"1\"",
+    new = paste0(comment, "<!-- - -->", "<spectrum index=\"1\"")
+  )
+
+  expect_equal(measure_ms_open(path)$scans, measure_ms_open(original)$scans)
+  for (size in c(61, 500, 4096)) {
+    found <- .find_in_file(path, "<spectrum", block_size = size)
+    expect_named(found, "<spectrum")
+    expect_length(.is_start_tag(found[["<spectrum"]]), 8L)
+  }
+})
+
 test_that("chromatogram precursors are not counted against spectra", {
   declared <- .read_mzml_declarations(test_path("fixtures", "zlib.mzML"))
 
