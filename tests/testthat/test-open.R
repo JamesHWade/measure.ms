@@ -42,6 +42,39 @@ test_that("an mzXML scan without a centroid flag has an unknown type", {
   expect_equal(scans$retention_time, c(30, 30.6, 31.2, 31.8, 32.4, 33, 36))
 })
 
+test_that("a caller can supply what a scan leaves out, and it is recorded", {
+  skip_without_mzr()
+  path <- system.file("extdata", "numpress.mzML", package = "measure.ms")
+  known <- example_run("numpress.mzML")$scans
+  run <- measure_ms_open(path, polarity = "negative", spectrum_type = "profile")
+
+  # Only scan 6 leaves them out.
+  expect_equal(run$scans[-6, ], known[-6, ])
+  expect_equal(run$scans$polarity[[6]], "negative")
+  expect_equal(run$scans$spectrum_type[[6]], "profile")
+
+  assumptions <- function(x) measure::measure_parser(x)$assumptions
+  supplied <- c(
+    "Polarity supplied by caller as 'negative' for scans that do not state it: 1",
+    "Spectrum type supplied by caller as 'profile' for scans that do not state it: 1"
+  )
+  expect_contains(assumptions(collect(run)), supplied)
+  expect_length(
+    grep("supplied by caller as", assumptions(collect(run, scans = 1:5))),
+    0
+  )
+  expect_length(
+    grep(
+      "supplied by caller as",
+      assumptions(collect(example_run("numpress.mzML")))
+    ),
+    0
+  )
+
+  expect_error(measure_ms_open(path, polarity = "+"), "polarity.*positive")
+  expect_error(measure_ms_open(path, spectrum_type = NA), "spectrum_type")
+})
+
 test_that("precursors keep the ion, window and energy of the first precursor", {
   skip_without_mzr()
   precursors <- example_run("numpress.mzML")$precursors

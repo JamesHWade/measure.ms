@@ -4,10 +4,16 @@
 \alias{measure_ms_open}
 \title{Open a mass spectrometry run without loading its spectra}
 \usage{
-measure_ms_open(path)
+measure_ms_open(path, polarity = NULL, spectrum_type = NULL)
 }
 \arguments{
 \item{path}{Path to one local mzML or mzXML file.}
+
+\item{polarity, spectrum_type}{What to record for scans that leave these out,
+if you know it from the method: \code{"positive"} or \code{"negative"}, and
+\code{"centroid"} or \code{"profile"}. A scan that states its own value keeps it. The
+default leaves unknown values as \code{NA}. \code{\link[=measure_ms_collect]{measure_ms_collect()}} records
+which values came from you.}
 }
 \value{
 A \code{measure_ms_run}, a list that includes:

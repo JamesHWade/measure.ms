@@ -254,6 +254,11 @@ measure_ms_collect <- function(
   chosen <- run$scans[rows, ]
   extra <- sum(pmax(declared$n_precursors[rows] - 1L, 0L))
   untimed <- sum(!declared$has_time[rows])
+  supplied <- vapply(
+    run$supplied,
+    function(x) if (is.na(x$value)) 0L else sum(x$scans[rows]),
+    integer(1)
+  )
   has_precursor <- any(declared$n_precursors[rows] > 0L)
   omitted <- c(
     "Full instrument, sample and source file metadata",
@@ -281,6 +286,20 @@ measure_ms_collect <- function(
     },
     if (untimed > 0L) {
       paste("Scans without a declared start time, left unknown:", untimed)
+    },
+    if (supplied[["polarity"]] > 0L) {
+      sprintf(
+        "Polarity supplied by caller as '%s' for scans that do not state it: %d",
+        run$supplied$polarity$value,
+        supplied[["polarity"]]
+      )
+    },
+    if (supplied[["spectrum_type"]] > 0L) {
+      sprintf(
+        "Spectrum type supplied by caller as '%s' for scans that do not state it: %d",
+        run$supplied$spectrum_type$value,
+        supplied[["spectrum_type"]]
+      )
     },
     if (any(run$precursors$collision_energy_unit %in% "unspecified")) {
       "Collision energy without one declared unit recorded as 'unspecified'"

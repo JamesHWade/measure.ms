@@ -10,6 +10,11 @@
 #' does not accept.
 #'
 #' @param path Path to one local mzML or mzXML file.
+#' @param polarity,spectrum_type What to record for scans that leave these out,
+#'   if you know it from the method: `"positive"` or `"negative"`, and
+#'   `"centroid"` or `"profile"`. A scan that states its own value keeps it. The
+#'   default leaves unknown values as `NA`. [measure_ms_collect()] records
+#'   which values came from you.
 #'
 #' @section Unknown values:
 #' mzR fills in a value when a file leaves some fields out. A scan without a
@@ -37,8 +42,12 @@
 #' run
 #' run$scans
 #' @export
-measure_ms_open <- function(path) {
+measure_ms_open <- function(path, polarity = NULL, spectrum_type = NULL) {
   path <- .check_local_file(path)
+  supplied <- list(
+    polarity = .check_choice(polarity, c("positive", "negative")),
+    spectrum_type = .check_choice(spectrum_type, c("centroid", "profile"))
+  )
   format <- .detect_format(path)
   .check_mzr(format)
 
@@ -62,6 +71,13 @@ measure_ms_open <- function(path) {
     ))
   }
 
+  scans <- .mzr_scans(read$header, declared)
+  for (field in names(supplied)) {
+    unknown <- is.na(scans[[field]])
+    supplied[[field]] <- list(value = supplied[[field]], scans = unknown)
+    scans[[field]][unknown] <- supplied[[field]]$value
+  }
+
   info <- file.info(path)
   structure(
     list(
@@ -71,10 +87,11 @@ measure_ms_open <- function(path) {
       sha256 = digest::digest(file = path, algo = "sha256"),
       format = format,
       backend = paste("mzR", utils::packageVersion("mzR")),
-      scans = .mzr_scans(read$header, declared),
+      scans = scans,
       precursors = .mzr_precursors(read$header, declared),
       instrument = .mzr_instrument(read$instrument, declared),
-      declared = declared
+      declared = declared,
+      supplied = supplied
     ),
     class = "measure_ms_run"
   )
@@ -100,11 +117,38 @@ print.measure_ms_run <- function(x, ...) {
   if (any(is.finite(x$scans$retention_time))) {
     cat("  Time:", time[[1L]], "to", time[[2L]], "s\n")
   }
+  unknown <- c(
+    polarity = sum(is.na(x$scans$polarity)),
+    "spectrum type" = sum(is.na(x$scans$spectrum_type))
+  )
+  unknown <- unknown[unknown > 0L]
+  if (length(unknown) > 0L) {
+    counts <- paste(names(unknown), "in", unknown, "of", nrow(x$scans), "scans")
+    cat("  Not stated:", paste(counts, collapse = ", "), "\n")
+  }
   cat("  Points:", format(sum(x$scans$point_count), big.mark = ","), "\n")
   if (x$declared$n_chromatograms > 0L) {
     cat("  Chromatograms:", x$declared$n_chromatograms, "\n")
   }
   invisible(x)
+}
+
+.check_choice <- function(
+  x,
+  choices,
+  arg = rlang::caller_arg(x),
+  call = rlang::caller_env()
+) {
+  if (is.null(x)) {
+    return(NA_character_)
+  }
+  if (!rlang::is_string(x, choices)) {
+    cli::cli_abort(
+      "{.arg {arg}} must be {.or {.val {choices}}}, or {.code NULL}.",
+      call = call
+    )
+  }
+  x
 }
 
 .check_local_file <- function(path, call = rlang::caller_env()) {
