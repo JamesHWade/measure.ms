@@ -26,6 +26,10 @@ reference:
   - measure_ms_collect
   - measure_ms_extract
   - measure_ms_chromatograms
+- title: Find peaks
+  desc: Turn profile spectra into centroids
+  contents:
+  - measure_ms_centroid
 - title: Interpret ions and fragments
   desc: Calculate the ions to look for and compare fragments with a library
   contents:

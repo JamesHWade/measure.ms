@@ -4,7 +4,8 @@ These scripts compare measure.ms with software that shares none of its code. Run
 the file checks after changing how a file is opened or loaded, or after a new
 release of mzR or ncdf4. Run the [ion checks](#ion-masses-and-isotope-patterns)
 after changing `measure_ms_ions()` or after a new release of enviPat, and the
-[score checks](#library-scores) after changing `measure_ms_match()`.
+[score checks](#library-scores) after changing `measure_ms_match()`. Run the
+[centroid checks](#centroids) after changing `measure_ms_centroid()`.
 
 ## Files
 
@@ -131,3 +132,52 @@ MsDataHub. Its SHA-256 is
 
 The scores here consider every pair within the tolerance and choose the best set
 with `clue::solve_LSAP()`.
+
+## Centroids
+
+`centroid_compare.R` picks the peaks of a measured profile run with
+`measure_ms_centroid()` and with PeakPickerHiRes from
+[OpenMS](https://openms.de), then checks that each finds the other's peaks. It
+needs uv.
+
+```sh
+Rscript tools/qualification/centroid_compare.R pool1.mzML 2000
+```
+
+Results on 2026-12-31 with pyOpenMS 3.5.0, for peaks of at least 2,000 counts:
+
+| Run | Our peaks that OpenMS finds | OpenMS peaks that we find | OpenMS peaks we join to a neighbor |
+|---|---|---|---|
+| `20171016_POOL_POS_1_105-134.mzML` | 97.9% of 5,711 | 91.8% of 6,540 | 8.1% |
+| `20171016_POOL_POS_3_105-134.mzML` | 97.6% of 5,430 | 92.1% of 6,187 | 7.8% |
+
+Both are measured quadrupole time-of-flight runs of pooled serum from the
+Bioconductor package MsDataHub, with 1.7 million points each.
+
+The first limits asked for 98% of peaks within 10 ppm and a middle difference of at
+most 2 ppm. The runs missed them for two reasons, and neither is an error in one
+of the programs:
+
+- **Position.** OpenMS reports the top of a fitted curve. `measure_ms_centroid()`
+  reports a weighted mean. These peaks have a tail toward higher m/z, so the mean
+  is 0.0003 higher, or 3 ppm at m/z 110. One sampling step is 0.0015.
+- **Shoulders.** OpenMS lists shoulders on a tail as peaks of their own. The
+  `valley` rule joins them unless the signal between falls below half.
+
+The script now matches peaks within 0.003 and counts joined shoulders separately.
+It requires 97% in each direction.
+
+Simulated peaks give a check with a known answer. With 4 or 12 points across the
+half height and 10,000 counts at the top, the typical error is 0.3 ppm. At 100
+counts it is 1.5 to 2.6 ppm. Noise splits weak, wide peaks: with 12 points across the
+half height, 22% at 30 counts and 0.2% at 100.
+
+The choice of weights was made on the same data. Four ways to locate a peak were
+compared on simulated peaks and on serine in both runs:
+
+| Method | Error, simulated at 1,000 counts | Scatter between scans, serine |
+|---|---|---|
+| Weighted by height above a quarter of the maximum (used) | 0.5 to 0.8 ppm | 1.3 to 1.8 ppm |
+| Weighted by height | 0.9 to 1.4 ppm | 1.8 to 2.2 ppm |
+| Fitted parabola | 0.4 to 0.8 ppm | 1.5 to 2.0 ppm |
+| `MsCoreUtils::refineCentroids(k = 2)` | 1.9 to 12 ppm | 5.3 to 6.3 ppm |
