@@ -66,6 +66,7 @@ curves <- record$curves$.measures
 plot(
   curves[[1]],
   type = "b",
+  ylim = c(0, max(curves[[1]]$value, curves[[2]]$value)),
   xlab = paste0("Retention time (", record$curves$axis_unit[[1]], ")"),
   ylab = "Intensity (counts)",
   main = "Synthetic caffeine transitions: m/z 138.1 (black), 110.1 (red)"
