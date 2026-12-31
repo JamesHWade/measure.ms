@@ -8,10 +8,10 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", dpi = 150)
 
 Core measure reads ordinary mzML and classic ANDI-MS files. measure.ms reads
 mzXML, MS-Numpress compression, stored SRM and MRM chromatograms, NetCDF-4, and
-runs too large to load. This guide opens two measured runs, plots their signals,
-and lists what each file format loses on the way in.
+runs too large to load. The [last section](#what-each-format-keeps) lists what
+each format loses on the way in.
 
-The runs come from the Bioconductor package
+The examples use measured runs from the Bioconductor package
 [msdata](https://bioconductor.org/packages/msdata). To follow along, install it
 with mzR:
 
@@ -27,13 +27,14 @@ BiocManager::install(c("mzR", "msdata"))
 library(measure.ms)
 library(ggplot2)
 
-path <- system.file("microtofq", "MSMSpos20_6.mzML", package = "msdata")
+path <- system.file("CE-MS", "CEMS_10ppm.mzML", package = "msdata")
 run <- measure_ms_open(path)
 run
 ```
 
-This is a 20-minute LC-MS/MS run from a quadrupole time-of-flight instrument.
-Each row of `run$scans` describes one spectrum:
+This is a capillary electrophoresis run of a standard mixture. The msdata
+documentation says it contains lysine at 10 ppm and paracetamol at 50 ppm. Each
+row of `run$scans` describes one spectrum:
 
 ```{r scans}
 run$scans
@@ -43,7 +44,8 @@ run$scans
 
 `measure_ms_extract()` adds up the intensity inside each m/z window, scan by
 scan. It reads one page of spectra at a time and keeps only the sums. Use `NULL`
-for the total ion trace.
+for the total ion trace. The two windows below surround the protonated masses of
+lysine and paracetamol.
 
 ```{r extract}
 traces <- measure_ms_extract(
@@ -52,27 +54,27 @@ traces <- measure_ms_extract(
   ms_level = 1,
   mz_ranges = list(
     "All ions" = NULL,
-    "m/z 163.06" = c(163.04, 163.08),
-    "m/z 267.08" = c(267.06, 267.10),
-    "m/z 371.12" = c(371.10, 371.14)
+    "m/z 147.113" = c(147.103, 147.123),
+    "m/z 152.071" = c(152.061, 152.081)
   )
 )
 traces[c("trace", "scan_id", "retention_time", "value", "status")]
 ```
 
-```{r plot-traces, fig.width = 7, fig.height = 5.5, fig.alt = "Four stacked traces of measured intensity against time from 0 to 20 minutes. The total ion trace shows many overlapping peaks. Each of the three single-ion traces below it is flat except for one or a few narrow peaks."}
+```{r plot-traces, fig.width = 7, fig.height = 4.8, fig.alt = "Three stacked traces of measured intensity against time from 6.7 to 15 minutes. The total ion trace has one narrow peak near 7 minutes and a broader one near 14 minutes, on a raised baseline. The m/z 147.113 trace shows only the first peak. The m/z 152.071 trace shows the second, and a much smaller one near 9.3 minutes."}
 traces$trace <- factor(traces$trace, levels = unique(traces$trace))
 
 ggplot(traces, aes(retention_time / 60, value)) +
   geom_line(linewidth = 0.4, color = "#6C5B7B") +
   facet_wrap(vars(trace), ncol = 1, scales = "free_y") +
-  labs(x = "Retention time (min)", y = "Summed intensity (counts)") +
+  labs(x = "Migration time (min)", y = "Summed intensity (counts)") +
   theme_minimal()
 ```
 
-The total ion trace on top mixes everything that elutes. Each window below it
-picks out a few narrow peaks. A window can still hold more than one compound, so
-a peak here doesn't identify anything.
+The total ion trace shows both compounds on a raised baseline. Each window keeps
+one of them and drops the baseline. The m/z 152.071 window also has a small peak
+near 9.3 minutes, so something else in the run has nearly the same mass. A peak
+in a window doesn't identify a compound by itself.
 
 The values equal those from `measure::measure_ms_trace()` on a fully loaded run,
 because each page goes through that function.
@@ -80,17 +82,17 @@ because each page goes through that function.
 ## Load the scans you need
 
 Use the scan table to choose spectra, then load them into the record that the
-rest of measure works with. Here are the scans around the m/z 163.06 peak:
+rest of measure works with. These are the scans within five seconds of the
+m/z 152.071 peak:
 
 ```{r collect}
-ion <- traces[traces$trace == "m/z 163.06", ]
+ion <- traces[traces$trace == "m/z 152.071", ]
 apex <- ion$retention_time[which.max(ion$value)]
-near_apex <- run$scans$ms_level == 1 &
-  abs(run$scans$retention_time - apex) < 10
+near_apex <- abs(run$scans$retention_time - apex) < 5
 
 peak <- measure_ms_collect(
   run,
-  sample_id = "extract",
+  sample_id = "standards",
   injection_id = "inj-1",
   channel_id = "qtof",
   stream_id = "ms1",
@@ -100,7 +102,7 @@ peak <- measure_ms_collect(
 peak$scans[c("scan_id", "retention_time", "spectrum_type", ".measures")]
 ```
 
-```{r plot-spectrum, fig.width = 7, fig.height = 3.2, fig.alt = "A measured mass spectrum drawn as vertical lines from m/z 50 to 1000. One line, at m/z 163.06, is far taller than the rest."}
+```{r plot-spectrum, fig.width = 7, fig.height = 3, fig.alt = "The measured spectrum at the top of the second peak, drawn as vertical lines from m/z 147 to 153. The line at m/z 152.071 is the tallest. A smaller one stands at m/z 147.168."}
 top <- which.min(abs(peak$scans$retention_time - apex))
 spectrum <- peak$scans$.measures[[top]]
 
@@ -110,18 +112,28 @@ ggplot(spectrum, aes(location, value)) +
   theme_minimal()
 ```
 
+The file covers only m/z 147 to 153. The tallest line is the ion in the second
+window. The line at m/z 147.168 appears in every scan and makes up most of the
+raised baseline in the total ion trace.
+
 ## Load SRM and MRM transitions
 
 Triple quadrupole runs often store one chromatogram for each transition and no
-spectra at all. The next run holds 137 transitions and a total ion chromatogram.
+spectra. The next run holds 137 transitions and a total ion chromatogram.
 
 ```{r open-mrm}
-zipped <- system.file("proteomics", "MRM-standmix-5.mzML.gz", package = "msdata")
+zipped <- system.file(
+  "proteomics",
+  "MRM-standmix-5.mzML.gz",
+  package = "msdata"
+)
 path <- tempfile(fileext = ".mzML")
 writeLines(readLines(zipped), path)
 
 mrm <- measure_ms_open(path)
-mrm$chromatograms[c("precursor_mz", "product_mz", "collision_energy", "time_unit", "point_count")]
+mrm$chromatograms[
+  c("precursor_mz", "product_mz", "collision_energy", "time_unit", "point_count")
+]
 ```
 
 Choose rows from that table and load them as curves. Two transitions from the
@@ -143,12 +155,12 @@ record$curves[c("curve_id", "axis_unit", "value_unit", ".measures")]
 curves <- do.call(rbind, lapply(seq_along(chosen), function(i) {
   data.frame(
     precursor = paste("Precursor m/z", mrm$chromatograms$precursor_mz[chosen[i]]),
-    product = format(mrm$chromatograms$product_mz[chosen[i]]),
+    product = mrm$chromatograms$product_mz[chosen[i]],
     record$curves$.measures[[i]]
   )
 }))
 
-ggplot(curves, aes(location, value, color = product)) +
+ggplot(curves, aes(location, value, color = factor(product))) +
   geom_line(linewidth = 0.5) +
   facet_wrap(vars(precursor), ncol = 1, scales = "free") +
   scale_color_viridis_d(end = 0.8) +
