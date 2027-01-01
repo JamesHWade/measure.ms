@@ -113,11 +113,10 @@ plot(
 )
 lines(aligned$pairs$location, aligned$pairs$shift, col = "red")
 
-# Track the ions by their aligned times.
+# Track the ions. The aligned times in `predicted_location` are compared.
 tracked <- measure::measure_correspondence(
   transform(
     aligned$features,
-    location = predicted_location,
     ms_spectrum = I(lapply(mz, function(mz) data.frame(mz = mz, intensity = 1)))
   ),
   rt_sigma = 1,
@@ -129,6 +128,6 @@ nrow(tracked$tracks)
 }
 \seealso{
 \code{\link[measure:measure_correspondence]{measure::measure_correspondence()}}, which tracks features across runs.
-It compares \code{location} within one method, so replace that column first, as in
-the example.
+It compares the aligned times in \code{predicted_location} when both features have
+one, so you can pass it \code{features} as returned.
 }

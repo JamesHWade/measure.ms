@@ -57,8 +57,8 @@
 #'     `residual` is what it leaves. `used` is `FALSE` for pairs that were left out.
 #'   * `processing`, a list with the settings.
 #' @seealso [measure::measure_correspondence()], which tracks features across runs.
-#'   It compares `location` within one method, so replace that column first, as in
-#'   the example.
+#'   It compares the aligned times in `predicted_location` when both features have
+#'   one, so you can pass it `features` as returned.
 #' @examples
 #' # Two simulated runs of the same 40 ions. The second drifts by up to 6 s.
 #' set.seed(1)
@@ -88,11 +88,10 @@
 #' )
 #' lines(aligned$pairs$location, aligned$pairs$shift, col = "red")
 #'
-#' # Track the ions by their aligned times.
+#' # Track the ions. The aligned times in `predicted_location` are compared.
 #' tracked <- measure::measure_correspondence(
 #'   transform(
 #'     aligned$features,
-#'     location = predicted_location,
 #'     ms_spectrum = I(lapply(mz, function(mz) data.frame(mz = mz, intensity = 1)))
 #'   ),
 #'   rt_sigma = 1,

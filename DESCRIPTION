@@ -20,7 +20,7 @@ Imports:
     cli,
     clue,
     digest,
-    measure (>= 0.0.1.9004),
+    measure (>= 0.0.1.9005),
     rlang,
     tibble
 Suggests:
