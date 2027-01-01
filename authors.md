@@ -10,14 +10,14 @@
 Source:
 [`DESCRIPTION`](https://github.com/JamesHWade/measure.ms/blob/main/DESCRIPTION)
 
-Wade J (2026). *measure.ms: Mass Spectrometry Extensions for the Measure
+Wade J (2027). *measure.ms: Mass Spectrometry Extensions for the Measure
 Package*. R package version 0.0.0.9000,
 <https://jameshwade.github.io/measure.ms/>.
 
     @Manual{,
       title = {measure.ms: Mass Spectrometry Extensions for the Measure Package},
       author = {James Wade},
-      year = {2026},
+      year = {2027},
       note = {R package version 0.0.0.9000},
       url = {https://jameshwade.github.io/measure.ms/},
     }
