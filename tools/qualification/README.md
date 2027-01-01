@@ -276,11 +276,12 @@ third run was first used after that change.
 
 ### A fault in xcms
 
-In xcms 4.12.0, the ion trace behind centWave can include the first point of the next
-scan. This happens when the last point of a scan and the first point of the next
+In xcms 4.12.0, the ion trace behind centWave can add the last point of the scan
+before. This happens when the last point of a scan and the first point of the next
 belong to the same ion. A simulated run of one ion with a height of 5,020 came back as
-9,739. `measure_ms_features()` avoids this by ending every scan with a zero above the
-highest m/z. The runs above gave the same features with and without the zeros.
+9,739. The trace also leaves out the final point of the last scan.
+`measure_ms_features()` avoids both by ending every scan with a zero above the highest
+m/z. The runs above gave the same features with and without the zeros.
 
 ### Why xcms
 

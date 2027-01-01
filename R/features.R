@@ -306,10 +306,10 @@ measure_ms_features <- function(
 
 # One vector of m/z and intensity over all scans, with m/z increasing in each.
 #
-# Each scan ends with a zero above every real m/z, for two reasons. If the last
-# point of a scan and the first point of the next belong to the same ion, the
-# trace in centWave adds them together, so a run of one ion got nearly twice its
-# height. And the matched filter fails on a scan without points.
+# Each scan ends with a zero above every real m/z, for two reasons. The trace in
+# centWave starts one point too early, at the last point of the scan before. If
+# both belong to the same ion, it adds them together, so a run of one ion got
+# nearly twice its height. And the matched filter fails on a scan without points.
 .flatten_scans <- function(scans, margin = 1) {
   mz <- lapply(scans$.measures, `[[`, "location")
   intensity <- lapply(scans$.measures, `[[`, "value")
