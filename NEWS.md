@@ -29,4 +29,8 @@
   [Find ions without a target
   list](https://jameshwade.github.io/measure.ms/articles/find-features.html)
   uses both on measured runs.
+* The aligned features work directly as the observations of
+  `measure::measure_correspondence()`, which compares their aligned times. This
+  needs measure 0.0.1.9005 or later, because older versions ignore those times
+  within a method without saying so (#15).
 * The package registers with measure as the mass spectrometry pack.
