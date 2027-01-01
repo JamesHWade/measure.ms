@@ -67,6 +67,7 @@
 <code><a href="../reference/measure_ms_features.html">measure_ms_features()</a></code> finds the ions that rise and fall over a run without a list of targets, through the centWave and matched filter methods of xcms. The result works as the observations of <code><a href="https://jameshwade.github.io/measure/reference/measure_correspondence.html" class="external-link">measure::measure_correspondence()</a></code>.</li>
 <li>
 <code><a href="../reference/measure_ms_align.html">measure_ms_align()</a></code> corrects the drift in retention time between runs. It stops if two runs have no more in common than chance would give. The guide <a href="https://jameshwade.github.io/measure.ms/articles/find-features.html">Find ions without a target list</a> uses both on measured runs.</li>
+<li>The aligned features work directly as the observations of <code><a href="https://jameshwade.github.io/measure/reference/measure_correspondence.html" class="external-link">measure::measure_correspondence()</a></code>, which compares their aligned times. This needs measure 0.0.1.9005 or later, because older versions ignore those times within a method without saying so (<a href="https://github.com/JamesHWade/measure.ms/issues/15" class="external-link">#15</a>).</li>
 <li>The package registers with measure as the mass spectrometry pack.</li>
 </ul></div>
   </main></div>

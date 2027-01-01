@@ -154,8 +154,8 @@ differently from others eluting at the same time.</p>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
     <div class="dont-index"><p><code><a href="https://jameshwade.github.io/measure/reference/measure_correspondence.html" class="external-link">measure::measure_correspondence()</a></code>, which tracks features across runs.
-It compares <code>location</code> within one method, so replace that column first, as in
-the example.</p></div>
+It compares the aligned times in <code>predicted_location</code> when both features have
+one, so you can pass it <code>features</code> as returned.</p></div>
     </div>
 
     <div class="section level2">
@@ -195,11 +195,10 @@ the example.</p></div>
 <span class="r-in"><span><span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">aligned</span><span class="op">$</span><span class="va">pairs</span><span class="op">$</span><span class="va">location</span>, <span class="va">aligned</span><span class="op">$</span><span class="va">pairs</span><span class="op">$</span><span class="va">shift</span>, col <span class="op">=</span> <span class="st">"red"</span><span class="op">)</span></span></span>
 <span class="r-plt img"><img src="measure_ms_align-1.png" alt="" width="700" height="433"></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Track the ions by their aligned times.</span></span></span>
+<span class="r-in"><span><span class="co"># Track the ions. The aligned times in `predicted_location` are compared.</span></span></span>
 <span class="r-in"><span><span class="va">tracked</span> <span class="op">&lt;-</span> <span class="fu">measure</span><span class="fu">::</span><span class="fu"><a href="https://jameshwade.github.io/measure/reference/measure_correspondence.html" class="external-link">measure_correspondence</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>  <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span></span></span>
 <span class="r-in"><span>    <span class="va">aligned</span><span class="op">$</span><span class="va">features</span>,</span></span>
-<span class="r-in"><span>    location <span class="op">=</span> <span class="va">predicted_location</span>,</span></span>
 <span class="r-in"><span>    ms_spectrum <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/AsIs.html" class="external-link">I</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">mz</span>, <span class="kw">function</span><span class="op">(</span><span class="va">mz</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>mz <span class="op">=</span> <span class="va">mz</span>, intensity <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span>  <span class="op">)</span>,</span></span>
 <span class="r-in"><span>  rt_sigma <span class="op">=</span> <span class="fl">1</span>,</span></span>

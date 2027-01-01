@@ -213,13 +213,13 @@ the typical ion moved by up to 20 s.
 ## Track each ion across the runs
 
 [`measure::measure_correspondence()`](https://jameshwade.github.io/measure/reference/measure_correspondence.html)
-decides which features are the same ion. It compares the column
-`location`, so give it the aligned times:
+decides which features are the same ion. It compares the aligned times
+in `predicted_location`:
 
 ``` r
 
 tracked <- measure::measure_correspondence(
-  transform(aligned$features, location = predicted_location),
+  aligned$features,
   rt_sigma = 0.5,
   rt_max_diff = 2,
   min_ms_cosine = 0.9,

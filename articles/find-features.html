@@ -249,11 +249,11 @@ this function</a>, the typical ion moved by up to 20 s.</p>
 <h2 id="track-each-ion-across-the-runs">Track each ion across the runs<a class="anchor" aria-label="anchor" href="#track-each-ion-across-the-runs"></a>
 </h2>
 <p><code><a href="https://jameshwade.github.io/measure/reference/measure_correspondence.html" class="external-link">measure::measure_correspondence()</a></code> decides which features
-are the same ion. It compares the column <code>location</code>, so give
-it the aligned times:</p>
+are the same ion. It compares the aligned times in
+<code>predicted_location</code>:</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">tracked</span> <span class="op">&lt;-</span> <span class="fu">measure</span><span class="fu">::</span><span class="fu"><a href="https://jameshwade.github.io/measure/reference/measure_correspondence.html" class="external-link">measure_correspondence</a></span><span class="op">(</span></span>
-<span>  <span class="fu"><a href="https://rdrr.io/r/base/transform.html" class="external-link">transform</a></span><span class="op">(</span><span class="va">aligned</span><span class="op">$</span><span class="va">features</span>, location <span class="op">=</span> <span class="va">predicted_location</span><span class="op">)</span>,</span>
+<span>  <span class="va">aligned</span><span class="op">$</span><span class="va">features</span>,</span>
 <span>  rt_sigma <span class="op">=</span> <span class="fl">0.5</span>,</span>
 <span>  rt_max_diff <span class="op">=</span> <span class="fl">2</span>,</span>
 <span>  min_ms_cosine <span class="op">=</span> <span class="fl">0.9</span>,</span>
